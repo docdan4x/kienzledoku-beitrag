@@ -85,7 +85,7 @@ class VADTests(unittest.TestCase):
         controls=AudioControls()
         args=SimpleNamespace(audio_controls=controls,language='de',asr_api_key=None,asr_timeout=1,commander=None)
         received=[]
-        def detect(pcm, enabled):
+        def detect(pcm, enabled, multilingual):
             received.append(enabled); controls.update(False,-50); return []
         with mock.patch('kienzledoku_vad.speech_spans',side_effect=detect), mock.patch.object(asr,'transcribe_final_block_http') as request:
             for _ in range(2): asyncio.run(asr.transcribe_vad_block(args,'synthetic',pcm(500,1),{'core_start':0,'core_end':1},0))

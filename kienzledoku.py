@@ -1048,7 +1048,7 @@ CSS += """
 .level-scale span{position:absolute;transform:translateX(-50%)}
 .level-scale span:first-child{left:0;transform:none}.level-scale span:nth-child(2){left:25%}.level-scale span:nth-child(3){left:50%}.level-scale span:nth-child(4){left:75%}.level-scale span:last-child{right:0;transform:none}
 .audio-controls output{font-variant-numeric:tabular-nums;white-space:nowrap}
-#audio-controls-hint{flex-basis:100%}
+#audio-controls-hint,#multilingual-hint{flex-basis:100%}
 """
 
 
@@ -1316,6 +1316,7 @@ def page_html(state):
     <summary>Aufnahme-Einstellungen</summary>
     <div class="audio-controls" aria-label="Aufnahme-Einstellungen">
       <label class="vad-switch"><input id="vad-enabled" type="checkbox" {checked}> Sprache erkennen (VAD)</label>
+      <label class="vad-switch"><input id="multilingual" type="checkbox" {multilingual_checked} aria-describedby="multilingual-hint"> Mehrsprachig</label>
       <div class="level-control">
         <div class="level-labels">
           <label for="silence-threshold">Stilleschwelle <output id="threshold-value">{threshold} dBFS</output></label>
@@ -1328,8 +1329,10 @@ def page_html(state):
         <div class="level-scale" aria-hidden="true"><span>−96</span><span>−72</span><span>−48</span><span>−24</span><span>0 dBFS</span></div>
       </div>
       <div id="audio-controls-hint" class="small">Griff im Pegelbalken verschieben, um die Stilleschwelle einzustellen. Unterhalb der Schwelle wird stummgeschaltet; Pausen bleiben erhalten. Für diesen Client gespeichert. Änderungen gelten für kommende Verarbeitung.</div>
+      <div id="multilingual-hint" class="small">Mehrsprachig: Fremdsprachige Abschnitte werden in ihrer Sprache mitgeschrieben, der Entwurf entsteht auf Deutsch. Übersetzte Angaben besonders genau prüfen, vor allem Dosierungen und Verneinungen.</div>
       <div id="audio-controls-message" class="small" role="status" aria-live="polite"></div>
     </div></details>""".format(checked='checked' if speech.get('vad_enabled', True) else '',
+                  multilingual_checked='checked' if speech.get('multilingual') else '',
                   threshold=int(speech.get('silence_threshold_dbfs', -50)), level=speech.get('audio_dbfs', -96),
                   level_percent=max(0, min(100, (float(speech.get('audio_dbfs', -96)) + 96) / 96 * 100)))
     if speech['status'] != STATUS_RECORDING:
@@ -1442,10 +1445,11 @@ def page_html(state):
   const initialStatus = {initial_status};
   const csrf = {csrf_json};
   const vadToggle = document.getElementById('vad-enabled');
+  const multilingualToggle = document.getElementById('multilingual');
   const thresholdSlider = document.getElementById('silence-threshold');
   const controlsMessage = document.getElementById('audio-controls-message');
   let controlsPending = false, controlsSending = false, controlsTimer;
-  let acknowledgedControls = vadToggle ? {{vad_enabled:vadToggle.checked, silence_threshold_dbfs:Number(thresholdSlider.value)}} : null;
+  let acknowledgedControls = vadToggle ? {{vad_enabled:vadToggle.checked, multilingual:multilingualToggle.checked, silence_threshold_dbfs:Number(thresholdSlider.value)}} : null;
   async function saveAudioControls() {{
     if (controlsSending) return;
     controlsSending = true;
@@ -1453,7 +1457,7 @@ def page_html(state):
       while (controlsPending) {{
         controlsPending = false;
         const body = new URLSearchParams({{csrf, do:'speech_audio_controls',
-          vad_enabled:vadToggle.checked ? 'true':'false', threshold:thresholdSlider.value}});
+          vad_enabled:vadToggle.checked ? 'true':'false', multilingual:multilingualToggle.checked ? 'true':'false', threshold:thresholdSlider.value}});
         const response = await fetch('/action', {{method:'POST', body}});
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || 'Audio-Einstellungen konnten nicht gespeichert werden.');
@@ -1463,6 +1467,7 @@ def page_html(state):
     }} catch(error) {{
       controlsPending = false;
       vadToggle.checked = acknowledgedControls.vad_enabled;
+      multilingualToggle.checked = acknowledgedControls.multilingual;
       thresholdSlider.value = acknowledgedControls.silence_threshold_dbfs;
       thresholdSlider.setAttribute('aria-valuetext', thresholdSlider.value + ' dBFS');
       document.getElementById('threshold-value').textContent = thresholdSlider.value + ' dBFS';
@@ -1479,6 +1484,7 @@ def page_html(state):
   }}
   if (vadToggle && thresholdSlider) {{
     vadToggle.addEventListener('change', audioControlsChanged);
+    multilingualToggle.addEventListener('change', audioControlsChanged);
     thresholdSlider.addEventListener('input', audioControlsChanged);
     thresholdSlider.addEventListener('change', audioControlsChanged);
   }}
@@ -1897,9 +1903,11 @@ def make_handler(state):
                         try:
                             raw = form.get('vad_enabled') or []
                             thresholds = form.get('threshold') or []
-                            if len(raw) != 1 or raw[0] not in ('true', 'false') or len(thresholds) != 1:
+                            multilingual = form.get('multilingual') or ['false']
+                            if (len(raw) != 1 or raw[0] not in ('true', 'false') or len(thresholds) != 1
+                                    or len(multilingual) != 1 or multilingual[0] not in ('true', 'false')):
                                 raise ValueError('Ungültige Audio-Einstellungen')
-                            controls = state.speech.set_audio_controls(raw[0] == 'true', int(thresholds[0]))
+                            controls = state.speech.set_audio_controls(raw[0] == 'true', int(thresholds[0]), multilingual[0] == 'true')
                         except (ValueError, OSError):
                             self._send_json({'error': 'Audio-Einstellungen konnten nicht gespeichert werden. Schwelle und Schreibrechte prüfen.'}, 400)
                             return

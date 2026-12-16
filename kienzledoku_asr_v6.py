@@ -325,7 +325,7 @@ class PauseSegmenter:
 # Final-ASR HTTP client
 # ---------------------------------------------------------------------------
 
-def _multipart_final_block(wav_bytes, language, filename='block.wav'):
+def _multipart_final_block(wav_bytes, language, filename='block.wav', multilingual=False):
     boundary = '----KienzledokuBoundary' + uuid.uuid4().hex
     b = boundary.encode('ascii')
     body = bytearray()
@@ -346,12 +346,20 @@ def _multipart_final_block(wav_bytes, language, filename='block.wav'):
     add_line()
     add_line(str(language or 'de').encode('utf-8'))
 
+    if multilingual:
+        # Own field instead of language=auto: older servers ignore it and keep
+        # transcribing German, whereas an unknown language fails every block.
+        add_line(b'--' + b)
+        add_line(b'Content-Disposition: form-data; name="kienzledoku_multilingual"')
+        add_line()
+        add_line(b'1')
+
     add_line(b'--' + b + b'--')
     return bytes(body), 'multipart/form-data; boundary=' + boundary
 
 
-def transcribe_final_block_http(url, wav_bytes, language, api_key=None, timeout=120.0, commander=False):
-    body, content_type = _multipart_final_block(wav_bytes, language)
+def transcribe_final_block_http(url, wav_bytes, language, api_key=None, timeout=120.0, commander=False, multilingual=False):
+    body, content_type = _multipart_final_block(wav_bytes, language, multilingual=multilingual)
     headers = {
         'Accept': 'application/json',
         'Content-Type': content_type,
@@ -743,9 +751,11 @@ async def daemon_http_call(args, function, *call_args):
 async def transcribe_vad_block(args, url, pcm, job, physical_start):
     from kienzledoku_vad import speech_spans
     controls = getattr(args, 'audio_controls', None)
-    enabled = controls.snapshot()['vad_enabled'] if controls else False
+    settings = controls.snapshot() if controls else {}
+    enabled = settings.get('vad_enabled', False)
+    multilingual = settings.get('multilingual', False)
     # Snapshot before the asynchronous work: toggles apply to the next block.
-    spans = await asyncio.to_thread(speech_spans, pcm, enabled)
+    spans = await asyncio.to_thread(speech_spans, pcm, enabled, multilingual)
     combined = {'words': [], 'segments': [], 'text': '', 'processing_seconds': 0.0,
                 'decoder': 'silero-v6+whisper' if enabled else 'whisper'}
     texts = []
@@ -758,7 +768,9 @@ async def transcribe_vad_block(args, url, pcm, job, physical_start):
         tail = float(job.get('pad_tail', 0)) if span['end'] * 2 == len(pcm) else 0
         result = await daemon_http_call(args, transcribe_final_block_http, url,
             wav_bytes_from_pcm(pcm[span['start']*2:span['end']*2], pad_tail_seconds=tail),
-            args.language, args.asr_api_key, args.asr_timeout, bool(getattr(args, 'commander', None)))
+            args.language, args.asr_api_key, args.asr_timeout, bool(getattr(args, 'commander', None)), multilingual)
+        if multilingual and result.get('multilingual') is not True:
+            combined['multilingual_unsupported'] = True
         for key in ('words', 'segments'):
             for item in result.get(key) or []:
                 shifted = dict(item)
@@ -839,6 +851,8 @@ async def asr_worker(args, audio, queue, block_results, stats):
                 end=job['core_end'],
                 text=text or '',
             )
+            if result.get('multilingual_unsupported'):
+                emit_for(args, 'multilingual_unsupported', block_id=job['id'])
 
         except RecordingCancelled:
             return

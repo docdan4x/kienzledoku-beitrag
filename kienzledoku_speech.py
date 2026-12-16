@@ -225,7 +225,8 @@ class SpeechRecognitionManager(object):
                 name: definition["default"]
                 for name, definition in SERVICE_DEFINITIONS.items()
             }
-        self.audio_controls = AudioControls(self.record_options['vad_enabled'], self.record_options['silence_threshold_dbfs'])
+        self.audio_controls = AudioControls(self.record_options['vad_enabled'], self.record_options['silence_threshold_dbfs'],
+            self.record_options['multilingual'])
         self.asr_url = self.service_urls["asr"]
         self.diarization_url = self.service_urls["diarization"]
         self.llm_url = self.service_urls["llm"]
@@ -246,8 +247,8 @@ class SpeechRecognitionManager(object):
         self.health_thread = None
         self.last_service_check = 0.0
 
-    def set_audio_controls(self, enabled, threshold):
-        AudioControls.validate(enabled, threshold)
+    def set_audio_controls(self, enabled, threshold, multilingual=False):
+        AudioControls.validate(enabled, threshold, multilingual)
         with self.lock:
             # Read latest technical configuration only for saving; other live
             # session objects retain their own controls snapshot.
@@ -255,8 +256,9 @@ class SpeechRecognitionManager(object):
             config = record_config.load(path)
             config['record']['vad_enabled'] = enabled
             config['record']['silence_threshold_dbfs'] = threshold
+            config['record']['multilingual'] = multilingual
             record_config.save(config, path)
-            self.audio_controls.update(enabled, threshold)
+            self.audio_controls.update(enabled, threshold, multilingual)
             return self.audio_controls.snapshot()
 
     def load_documentation_settings(self):
@@ -582,6 +584,8 @@ class SpeechRecognitionManager(object):
                 self.audio_rms = int(event.get('rms') or 0)
             elif event_type == 'asr_error':
                 self.message = 'Ein Audioblock konnte nicht verarbeitet werden. Aufnahme kann gestoppt werden; bereits erkannter Text bleibt erhalten.'
+            elif event_type == 'multilingual_unsupported':
+                self.message = '„Mehrsprachig“ wirkt noch nicht: Der KI-Server kennt die Funktion nicht und schreibt weiter nur Deutsch mit. Bitte den Server aktualisieren.'
             elif event_type == 'recording_limit':
                 self.status = STATUS_PROCESSING
                 self.commander_notice = 'Zwei Stunden erreicht. Dieser Aufnahmeabschnitt wird abgeschlossen; danach kann die Aufnahme fortgesetzt werden.'

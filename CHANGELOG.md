@@ -1,5 +1,10 @@
 # Änderungsprotokoll
 
+## Unveröffentlicht
+
+- **Mehrsprachige Gespräche.** Mit dem Schalter „Mehrsprachig“ schreibt Whisper fremdsprachige Abschnitte in ihrer Sprache mit, die Dokumentation entsteht auf Deutsch. Unterstützt werden Englisch, Französisch, Italienisch, Spanisch, Polnisch, Rumänisch, Russisch, Ukrainisch, Türkisch und Arabisch. Ab Werk ist der Schalter aus. Client und Server müssen aktualisiert sein.
+- **Dokumentation immer auf Deutsch.** Der feste Teil hinter dem Dokumentations-Prompt verlangt deutsche Textfelder und eine genaue Übersetzung ohne Ergänzungen. Das gilt auch bei eigenen Prompts und beim erneuten Zusammenfassen.
+
 ## 1.9.2 — Linux, Windows und macOS, 07.12.2026
 
 - **Modellauswahl in Record.** Jede neue Aufnahme beginnt mit dem residenten Modell. Im Feld „Verarbeitung“ stehen Qualitätsstufe und Modellname. Mit „Neu zusammenfassen“ lässt sich dasselbe Transkript auch mit mehreren Modellen derselben Stufe auswerten.

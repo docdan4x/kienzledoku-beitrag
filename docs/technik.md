@@ -57,6 +57,16 @@ Die VAD- und Stilleschwellenwerte bleiben pro Client erhalten. VAD läuft lokal
 auf der CPU. Das Pegel-Gate verändert nur die ASR-Arbeitskopie und erhält die
 Zeitachse; das Originalaudio für die Sprecherzuordnung bleibt im RAM.
 
+Mit `multilingual = true` sendet Record zu jedem Abschnitt zusätzlich das Feld
+`kienzledoku_multilingual=1`; `language` bleibt `de`. Whisper prüft dann vor der
+Transkription die Sprache. Erreichen die unterstützten Fremdsprachen zusammen
+mindestens 0,95 Wahrscheinlichkeit, gilt die wahrscheinlichste davon, sonst Deutsch.
+Darunter hält Whisper kurze deutsche Antworten zu oft für Englisch. Außerdem teilt
+VAD den Audioblock in diesem Modus schon bei 0,5 statt 2 Sekunden Pause, damit Frage
+und Antwort getrennt geprüft werden.
+Die Antwort enthält `multilingual: true` und in `language` die verwendete Sprache.
+`language=auto` bewirkt am Endpunkt dasselbe. Ältere Server ignorieren das Feld.
+
 ## Wenn etwas nicht funktioniert
 
 - **Kein Fenster beim Patientenaufruf:** T2med-URL und Commander-Erreichbarkeit prüfen. Während eines Serverupdates ist Commander vorübergehend nicht erreichbar. Beim beobachteten Mac-Stand kann dann die Fehlermeldung ausbleiben; nach abgeschlossenem Serverstart erneut aufrufen.

@@ -17,6 +17,9 @@ IS_LARGE = os.path.basename(MODEL_PATH.rstrip('/')) == 'whisper'
 MODEL_NAME = 'whisper-large-v3' if IS_LARGE else 'whisper-large-v3-turbo'
 DECODER = 'faster-whisper-large-int8_float32' if IS_LARGE else 'faster-whisper-turbo-int8_float32'
 MAX_BYTES=256*1024*1024
+# „Mehrsprachig“ in Record. Liste und Schwelle stehen ebenso in local-ai-macos/asr_server_mlx.py.
+MULTILINGUAL_LANGUAGES=('en','fr','it','es','pl','ro','ru','uk','tr','ar')
+MULTILINGUAL_MIN_PROBABILITY=0.95
 
 def load(_request):
     global MODEL, LOADED_ID
@@ -44,6 +47,7 @@ def audio_input(content_type,body):
     msg=BytesParser(policy=policy.default).parsebytes(b'Content-Type: '+content_type.encode('ascii')+b'\r\nMIME-Version: 1.0\r\n\r\n'+body)
     audio=None;language='de'
     vad_filter = False
+    multilingual = False
     for part in msg.iter_parts():
         key=part.get_param('name',header='content-disposition')
         if key=='file':audio=part.get_payload(decode=True)
@@ -56,6 +60,11 @@ def audio_input(content_type,body):
                 vad_filter = False
             else:
                 raise InvalidVad()
+        if key == 'kienzledoku_multilingual':
+            value = part.get_payload(decode=True).lower()
+            if value not in (b'1', b'true', b'0', b'false'): raise ValueError()
+            multilingual = value in (b'1', b'true')
+    if multilingual: language = 'auto'
     if not audio or len(language)>16:raise ValueError()
     with wave.open(io.BytesIO(audio),'rb') as f:
         if (f.getnchannels(),f.getsampwidth(),f.getframerate(),f.getcomptype())!=(1,2,16000,'NONE'):raise ValueError()
@@ -65,9 +74,20 @@ def audio_input(content_type,body):
     return frames, language, vad_filter
 
 
+def choose_language(probabilities):
+    """Eine Fremdsprache nur, wenn der Abschnitt insgesamt sicher nicht Deutsch ist."""
+    foreign={code:probabilities.get(code,0.0) for code in MULTILINGUAL_LANGUAGES}
+    if sum(foreign.values())<MULTILINGUAL_MIN_PROBABILITY:return 'de'
+    return max(foreign,key=foreign.get)
+
+
 def transcribe(frames, language, vad_filter=False):
     import numpy as np
     started=time.monotonic();audio=np.frombuffer(frames,dtype='<i2').astype(np.float32)/32768.0
+    multilingual = language == 'auto'
+    if multilingual:
+        _best,_probability,ranked=MODEL.detect_language(audio)
+        language=choose_language(dict(ranked))
     parts,info=MODEL.transcribe(audio,language=language,word_timestamps=True,condition_on_previous_text=False,vad_filter=vad_filter,beam_size=5)
     no_speech = vad_filter and info.duration_after_vad == 0
     if no_speech:
@@ -80,6 +100,7 @@ def transcribe(frames, language, vad_filter=False):
     result = dict(text=''.join(v['text'] for v in segments).strip(),segments=segments,words=words,
         language=info.language,duration=duration,processing_seconds=elapsed,rtf=elapsed/duration if duration else None,
         decoder=DECODER,model=MODEL_NAME,device='cuda')
+    if multilingual:result['multilingual']=True
     if vad_filter:
         result['decoder'] = dict(name=DECODER, vad_filter=True)
         result['vad_no_speech'] = bool(no_speech)
