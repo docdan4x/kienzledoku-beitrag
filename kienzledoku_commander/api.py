@@ -42,7 +42,9 @@ def technical_contract(fields):
     return ("\n\nUnveränderlicher technischer Ausgabevertrag:\n"
             "Gib ausschließlich ein gültiges JSON-Objekt ohne Markdown oder Zusatztext aus. "
             "Es muss exakt die gewählten Textfelder in dieser Reihenfolge enthalten: %s. "
-            "Nicht belegte Felder bleiben leere Zeichenketten. Keine weiteren Felder.\n%s" % (labels, example))
+            "Nicht belegte Felder bleiben leere Zeichenketten. Keine weiteren Felder. "
+            "Schreibe alle Felder auf Deutsch, auch wenn das Gespräch ganz oder teilweise in einer anderen Sprache "
+            "geführt wurde. Übersetze genau und ohne Ergänzungen.\n%s" % (labels, example))
 
 
 def active_prompt(template, fields):

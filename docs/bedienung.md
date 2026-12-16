@@ -47,6 +47,34 @@ Verarbeitung und werden für diesen Client gespeichert. Die Mikrofonlautstärke
 wird dadurch nicht verändert. Kurze Randbereiche schützen Wortanfänge und -enden;
 Pausen bleiben zeitlich erhalten.
 
+## Mehrsprachige Gespräche
+
+**Mehrsprachig** in den Aufnahme-Einstellungen oder in den Clienteinstellungen
+einschalten, wenn ein Gespräch ganz oder teilweise in einer Fremdsprache geführt
+wird. Der Schalter ist nach der Installation aus, wird für diesen Client
+gespeichert und gilt ab dem nächsten Audioblock.
+
+Whisper bestimmt dann für jeden Sprachabschnitt die Sprache und schreibt in dieser
+Sprache mit: Englisch, Französisch, Italienisch, Spanisch, Polnisch, Rumänisch,
+Russisch, Ukrainisch, Türkisch oder Arabisch. Ist ein Abschnitt nicht sicher
+fremdsprachig, bleibt es bei Deutsch. Das LLM schreibt die Dokumentation immer auf
+Deutsch und übersetzt dabei.
+
+- Übersetzte Angaben besonders genau prüfen, vor allem Dosierungen, Verneinungen
+  und Zeitangaben. Das Transkript zeigt den Wortlaut in der Originalsprache.
+- Dosierungen mit Einheit aussprechen lassen oder auf Deutsch mit Einheit wiederholen.
+  Aus „vierhundert zweimal täglich“ macht Whisper leicht „402-mal täglich“, auch auf
+  Deutsch. Mit „vierhundert Milligramm zweimal täglich“ passierte das im Test nicht.
+- Arabisch erkennt Whisper deutlich schlechter als die übrigen Sprachen. Auf einen
+  solchen Entwurf nicht verlassen.
+- Nach einer Frage etwa eine halbe Sekunde Pause lassen und **Sprache erkennen (VAD)**
+  eingeschaltet lassen. Sonst landen Frage und Antwort in einem Abschnitt, der nur
+  einer Sprache zugeordnet wird.
+- Einzelne Wörter wie „Ja“ oder „Nein“ lassen sich keiner Sprache sicher zuordnen und
+  können falsch im Transkript stehen. Wichtige Antworten auf Deutsch wiederholen.
+- Der KI-Server muss die Funktion kennen. Ein älterer Server schreibt weiter nur
+  Deutsch mit; Record weist während der Aufnahme darauf hin.
+
 ## Längere Gespräche
 
 Ein Aufnahmeabschnitt ist auf zwei Stunden begrenzt und wird dann abgeschlossen.

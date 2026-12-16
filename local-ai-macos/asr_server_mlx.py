@@ -23,6 +23,9 @@ PORT = int(os.environ.get("KIENZLEDOKU_ASR_PORT", "8179"))
 MODEL_DIR = os.environ.get("KIENZLEDOKU_WHISPER_MODEL", "")
 MODEL_ID = "mlx-community/whisper-large-v3-turbo-8bit" if "turbo" in MODEL_DIR else "mlx-community/whisper-large-v3-mlx"
 MAX_BYTES = int(os.environ.get("KIENZLEDOKU_ASR_MAX_BYTES", str(256 * 1024 * 1024)))
+# „Mehrsprachig“ in Record. Liste und Schwelle stehen ebenso in server-windows/linux/runtime/turbo_asr.py.
+MULTILINGUAL_LANGUAGES = ("en", "fr", "it", "es", "pl", "ro", "ru", "uk", "tr", "ar")
+MULTILINGUAL_MIN_PROBABILITY = 0.95
 
 RUNTIME: dict[str, object] = {}
 
@@ -52,11 +55,17 @@ def parse_multipart(content_type: str, body: bytes) -> tuple[bytes, str, bool | 
     audio = None
     language = "de"
     vad = None
+    multilingual = False
     for part in message.iter_parts():
         name = part.get_param("name", header="content-disposition")
         payload = part.get_payload(decode=True) or b""
         if name == "file":
             audio = payload
+        elif name == "kienzledoku_multilingual":
+            value = payload.lower()
+            if value not in (b"1", b"true", b"0", b"false"):
+                raise ValueError("kienzledoku_multilingual erwartet einen booleschen Wert.")
+            multilingual = value in (b"1", b"true")
         elif name == "language":
             language = payload.decode("utf-8", errors="strict").strip() or "de"
         elif name == "kienzlefon_vad":
@@ -71,7 +80,7 @@ def parse_multipart(content_type: str, body: bytes) -> tuple[bytes, str, bool | 
         raise ValueError("Multipart-Feld 'file' fehlt oder ist leer")
     if len(language) > 16:
         raise ValueError("Sprachkennung ist zu lang")
-    return audio, language, vad
+    return audio, "auto" if multilingual else language, vad
 
 
 def validate_pcm16_mono_16k(wav_bytes: bytes) -> tuple[bytes, float]:
@@ -180,8 +189,30 @@ def decode_speech(audio, language, chunks):
     return {"text": " ".join(texts), "segments": segments, "language": language}
 
 
+def choose_language(probabilities):
+    """Eine Fremdsprache nur, wenn der Abschnitt insgesamt sicher nicht Deutsch ist."""
+    foreign = {code: probabilities.get(code, 0.0) for code in MULTILINGUAL_LANGUAGES}
+    if sum(foreign.values()) < MULTILINGUAL_MIN_PROBABILITY:
+        return "de"
+    return max(foreign, key=foreign.get)
+
+
+def language_probabilities(audio):
+    # Same steps as mlx_whisper.transcribe(language=None), but with access to
+    # all probabilities. Uses the resident model; at most the first 30 seconds.
+    from mlx_whisper.audio import N_FRAMES, N_SAMPLES, log_mel_spectrogram, pad_or_trim
+    from mlx_whisper.transcribe import ModelHolder
+    dtype = RUNTIME["mx"].float16
+    model = ModelHolder.get_model(MODEL_DIR, dtype)
+    mel = log_mel_spectrogram(audio, n_mels=model.dims.n_mels, padding=N_SAMPLES)
+    return model.detect_language(pad_or_trim(mel, N_FRAMES, axis=-2).astype(dtype))[1]
+
+
 def transcribe_block(audio, duration, language, vad=None):
     started = time.monotonic()
+    multilingual = language == "auto"
+    if multilingual:
+        language = choose_language(language_probabilities(audio))
     if vad:
         chunks = speech_chunks(audio)
         result = decode_speech(audio, language, chunks)
@@ -193,6 +224,8 @@ def transcribe_block(audio, duration, language, vad=None):
                             "word_timestamps": True, "condition_on_previous_text": False}
     if vad:
         reply["vad_no_speech"] = not chunks
+    if multilingual:
+        reply["multilingual"] = True
     return reply
 
 

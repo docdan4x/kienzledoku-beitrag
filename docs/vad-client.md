@@ -4,6 +4,7 @@ VAD und Stilleschwelle werden im Benutzerprofil dieses Clients in den technische
 `record`-Einträgen `vad_enabled` und `silence_threshold_dbfs` von `config.toml`
 gespeichert. Neue Fenster übernehmen sie; andere offene Fenster behalten ihre
 Objekte. Erstinstallation: VAD an, −50 dBFS. Keine Patienten- oder Audiopersistenz.
+`multilingual` (Schalter „Mehrsprachig“, Vorgabe aus) wird genauso gespeichert.
 
 Der Eingang wird vor dem Gate gemessen (RMS/dBFS). 20-ms-Gateframes mit 200 ms
 Vorschau, 300 ms Nachlauf und kurzen Übergängen erhalten die Samplezahl exakt.
