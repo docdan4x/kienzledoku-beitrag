@@ -86,6 +86,9 @@ class WindowsWizardTests(unittest.TestCase):
         for name,value in [('hf.token','hf_synthetic'),('client.token','synthetic-commander'),('remote-llm.token','synthetic-remote')]: (state/name).write_text(value)
         cfg=win.defaults(win.hardware(self.info),self.base)
         self.assertEqual(cfg['mode'],'combined');self.assertEqual(cfg['quality_models'],old['QualityModels'])
+        self.assertTrue(cfg['multilingual_prompt'].startswith('CUSTOM PROMPT'))
+        old['MultilingualPromptText'] = 'Zweiter Prompt'
+        self.assertEqual(win.defaults(win.hardware(self.info), self.base)['multilingual_prompt'], 'Zweiter Prompt')
         self.assertEqual(cfg['prompt'],'CUSTOM PROMPT');self.assertEqual(cfg['parallel_model'],'gemma12-q8')
         self.assertEqual(cfg['hf_token'],'hf_synthetic');self.assertEqual(cfg['server_token'],'synthetic-commander')
         self.assertEqual(cfg['sources'],r'E:\Offline');self.assertEqual(cfg['diarization_mode'],'with_asr')

@@ -14,7 +14,7 @@ import time
 from urllib.parse import urlsplit
 
 import kienzledoku_config as client
-from kienzledoku_document import DEFAULT_DOCUMENT_FIELDS, DOCUMENT_FIELDS, DOCUMENT_LABELS, validate_fields
+from kienzledoku_document import DEFAULT_DOCUMENT_FIELDS, DOCUMENT_FIELDS, DOCUMENT_LABELS, validate_fields, multilingual_template
 from kienzledoku_product_key import production_build
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -167,6 +167,7 @@ def defaults(hw, support):
             hf = Path(os.environ.get('HF_TOKEN_PATH') or Path(os.environ.get('HF_HOME') or Path.home()/'.cache/huggingface')/'token')
             try: cfg['hf_token'] = hf.read_text(encoding='utf-8-sig').strip()
             except OSError: pass
+    cfg['multilingual_prompt'] = old.get('MultilingualPromptText') or multilingual_template(cfg['prompt'])
     return cfg
 
 
@@ -189,6 +190,7 @@ def bootstrap(hw=None, support=None):
                 audio_models={key: dict(bytes=size, peak_mib=PEAK_MIB[key]) for key,size in audio_sizes().items()},
                 fields=[dict(id=f,label=DOCUMENT_LABELS[f],default=f in DEFAULT_DOCUMENT_FIELDS) for f in DOCUMENT_FIELDS],
                 default_prompt=standard_prompt(),
+                default_multilingual_prompt=multilingual_template(standard_prompt()),
                 prompt_encoding_repaired=bool((hw.get('info',{}).get('previous') or {}).get('PromptText') and
                     cfg['prompt'] != hw['info']['previous']['PromptText']))
 
@@ -207,6 +209,9 @@ def validate(cfg, hw):
     c=client.defaults(); c['connection'].update(target=cfg['t2med_url'],mode=cfg['connection_mode'],allow_insecure_tls=cfg['t2med_insecure']); client.validate(c)
     if list(validate_fields(cfg['fields']))!=cfg['fields']: raise ValueError('Ungültige Dokumentationsfelder.')
     if not isinstance(cfg['prompt'],str) or not cfg['prompt'].strip() or len(cfg['prompt'])>65536: raise ValueError('Prompt fehlt oder ist zu lang.')
+    second = cfg['multilingual_prompt']
+    if not isinstance(second, str) or not second.strip() or len(second) > 200000:
+        raise ValueError('Der mehrsprachige Prompt fehlt oder ist zu lang.')
     remove = cfg['cleanup_models']
     if not isinstance(remove, list) or not all(isinstance(mid, str) for mid in remove):
         raise ValueError('Ungültige Auswahl zum Entfernen von Modellen.')

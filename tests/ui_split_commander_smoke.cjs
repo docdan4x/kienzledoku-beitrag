@@ -3,9 +3,10 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {chromium}=require('playwright');
 (async()=>{const browser=await chromium.launch({channel:'chrome',headless:true});try{
 for(const platform of ['macos','windows']){
- const bootstrap=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/installer_bootstrap.json')));
+ const bootstrap=platform === "windows" ? require("./fixtures/windows_bootstrap.cjs") : JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/installer_bootstrap.json')));
  bootstrap.platform=platform;bootstrap.defaults.remote_diar_url='';bootstrap.defaults.remote_diar_token='';bootstrap.defaults.asr_model='large-v3';
- bootstrap.hardware.lan_addresses=['192.0.2.1'];bootstrap.hardware.gpus=[];
+ bootstrap.hardware.lan_addresses=['192.0.2.1'];
+ if (platform === 'windows') bootstrap.defaults.gpu_uuids.asr = bootstrap.hardware.gpus[0].Uuid;
  let sent;const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('http://127.0.0.1:18773/**',async route=>{const url=new URL(route.request().url());let data={};
   if(url.pathname==='/')return route.fulfill({contentType:'text/html',body:fs.readFileSync(path.join(__dirname,'../installer/ui.html'))});
@@ -25,7 +26,9 @@ for(const platform of ['macos','windows']){
  await page.locator('#remote_diar_url').fill('http://192.0.2.3:8185');
  await page.locator('#remote_diar_token').fill('synthetic');
  assert.equal(await page.locator('#diarization-mode-field').isVisible(),false);
- await page.locator('#next').click();await page.locator('#next').click();
+ await page.locator('#next').click();
+ assert.equal(await page.locator('#multilingual_prompt').isVisible(),false);
+ await page.locator('#next').click();
  assert.equal(sent.server_role,'asr');assert.equal(sent.asr_model,'turbo-int8');assert.equal(sent.remote_diar_url,'http://192.0.2.3:8185');assert.equal(sent.remote_diar_token,'synthetic');assert.equal(sent.auth_enabled,false);
  await page.locator('#back').click();await page.locator('#back').click();
  await page.locator('#remote_diar_url').fill('http://192.0.2.4:8185');assert.equal(await page.locator('#remote_diar_token').inputValue(),'');

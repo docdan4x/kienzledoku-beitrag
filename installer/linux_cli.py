@@ -14,7 +14,7 @@ import tempfile
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 import kienzledoku_config as client_config
-from kienzledoku_document import DOCUMENT_LABELS
+from kienzledoku_document import DOCUMENT_LABELS, multilingual_template
 from kienzledoku_product_key import production_build
 from installer.linux_uninstall import Uninstaller
 from kienzledoku_linux_runtime import ubuntu_version
@@ -162,12 +162,15 @@ def private_write(path,value):
     with os.fdopen(fd,'w') as f: f.write(value)
     os.chmod(path,0o600)
 
-def prompt_edit(value):
+def prompt_edit(value, multilingual=False):
     while True:
-        print('\nCommander-Prompt:\n'+value)
+        print('\n' + ('Mehrsprachige Gespräche' if multilingual else 'Commander-Prompt') + '\n' + value)
         action=ask('Prompt: übernehmen / bearbeiten / standard','übernehmen').lower()
         if action in ('übernehmen','uebernehmen'): return value
-        if action=='standard': value=(ROOT/'prompt_documentation.txt').read_text();continue
+        if action=='standard':
+            default = (ROOT/'prompt_documentation.txt').read_text()
+            value = multilingual_template(default) if multilingual else default
+            continue
         if action=='bearbeiten':
             with tempfile.TemporaryDirectory(prefix='kienzledoku-prompt-') as temp:
                 p=Path(temp)/'prompt.txt';private_write(p,value)
@@ -247,7 +250,11 @@ def server_answers():
             asr_model=ask('Whisper-Modell: large-v3 / turbo-int8',previous.get('AsrModel',''))
             if asr_model in ('large-v3','turbo-int8'): break
             print('Bitte large-v3 oder turbo-int8 wählen.')
-    prompt=prompt_edit(previous.get('PromptText') or (ROOT/'prompt_documentation.txt').read_text())
+    prompt = previous.get('PromptText') or (ROOT/'prompt_documentation.txt').read_text()
+    second = previous.get('MultilingualPromptText')
+    if 'llm' in assignments:
+        prompt = prompt_edit(prompt)
+        second = prompt_edit(second or multilingual_template(prompt), multilingual=True)
     auth=yes('Commander-Zugang mit Token schützen?',previous.get('AuthEnabled',False))
     old_tokens=previous_server_tokens() if auth or remote or remote_diar else {}
     token=token_answer('Commander-Token',old_tokens.get('KIENZLEDOKU_COMMANDER_TOKEN','')) if auth else ''
@@ -277,7 +284,7 @@ def server_answers():
     if default_model not in mapping.values():default_model=next(iter(mapping.values()),'')
     cfg=dict(Version=VERSION,ServerRole=role,AsrModel=asr_model or 'large-v3',RemoteDiarUrl=remote_diar,Models=selected,DefaultModel=default_model,QualityModels=mapping,
         Profiles={k:dict(Mode='parallel' if k==parallel else 'serial') for k in selected},ParallelModel=parallel,AudioCache=previous.get('AudioCache','ram'),WslRamGiB=budget,
-        ReanalysisUnload=reanalysis,GpuUuids=assignments,GpuIndex=gpu_index,EnabledFields=fields,PromptText=prompt,AuthEnabled=auth,AsrOnDemand=on_demand,DiarizationMode=diarization_mode,RemoteLlmUrl=remote,
+        ReanalysisUnload=reanalysis,GpuUuids=assignments,GpuIndex=gpu_index,EnabledFields=fields,PromptText=prompt,MultilingualPromptText=second,AuthEnabled=auth,AsrOnDemand=on_demand,DiarizationMode=diarization_mode,RemoteLlmUrl=remote,
         VerifyModelFiles=previous.get('VerifyModelFiles',True),ForceModelVerification=False)
     if remove:
         cfg['RemoveModels'] = remove

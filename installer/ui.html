@@ -310,7 +310,7 @@
       </div>
       <section class="page" data-step="4" aria-labelledby="title-4">
         <h1 id="title-4">Dokumentation anpassen</h1>
-        <p class="lead">Wählen Sie die Abschnitte der Dokumentation. Der Standardprompt kann jederzeit wiederhergestellt werden.</p>
+        <p class="lead">Wählen Sie die Dokumentationsfelder und bearbeiten Sie die beiden Prompts unabhängig voneinander.</p>
         <div id="remote-config" class="notice hidden">
           <strong>Zentrale Einstellungen</strong>
           <p class="hint">Felder und Prompt werden vom verbundenen Commander bereitgestellt und sind hier nur lesbar.</p>
@@ -323,8 +323,12 @@
         </div>
         <div class="panel">
           <div id="prompt-encoding-notice" class="notice hidden" role="status">Ein gespeicherter Standardprompt enthielt falsch kodierte Umlaute. Hier ist die korrigierte Vorlage vorbelegt; sie wird beim Abschluss der Serverinstallation übernommen.</div>
-          <label class="field"><span>Prompt für die Dokumentation</span><textarea id="prompt" spellcheck="true"></textarea></label>
+          <label class="field"><span>Prompt für die Dokumentation auf Deutsch</span><textarea id="prompt" spellcheck="true"></textarea></label>
           <div class="inline-actions"><button type="button" class="button" id="reset-prompt">Standardprompt wiederherstellen</button><span class="hint" id="prompt-mode-hint"></span></div>
+        </div>
+        <div class="panel" id="multilingual-panel">
+          <label class="field"><span>Prompt für mehrsprachige Gespräche</span><textarea id="multilingual_prompt" spellcheck="true" maxlength="200000"></textarea></label>
+          <div class="inline-actions"><button type="button" class="button" id="reset-multilingual">Mehrsprachige Vorlage wiederherstellen</button></div>
         </div>
       </section>
 
@@ -502,7 +506,7 @@
     config.memory_mode = selected('memory_mode') || config.memory_mode;
     config.asr_model = $('#asr_model').value;
     config.diarization_mode = $('#diarization_mode').value || config.diarization_mode;
-    for (const id of ['t2med_url','commander_url','commander_token','listen_host','server_token','remote_llm_url','remote_llm_token','remote_diar_url','remote_diar_token','hf_token','prompt']) {
+    for (const id of ['t2med_url','commander_url','commander_token','listen_host','server_token','remote_llm_url','remote_llm_token','remote_diar_url','remote_diar_token','hf_token','prompt','multilingual_prompt']) {
       config[id] = $('#' + id).value;
     }
     for (const id of ['t2med_insecure','auth_enabled','asr_on_demand','diarization']) config[id] = $('#' + id).checked;
@@ -588,6 +592,7 @@
     show('#remote-config', centralConfig());
     show('#prompt-encoding-notice', Boolean(bootstrap.prompt_encoding_repaired) && includesServer() && !centralConfig());
     $('#prompt').readOnly = centralConfig();
+    show('#multilingual-panel', !centralConfig());
     $('#reset-prompt').disabled = centralConfig();
     setText('#prompt-mode-hint', centralConfig() ? 'Vom Commander verwaltet' : 'Ändert nicht die gewählten Felder.');
   }
@@ -763,7 +768,7 @@
     if (bootstrap.mac_memory || bootstrap.platform === 'windows') $('#reanalysis_unload').value = config.reanalysis_unload || 'if_needed';
     $('#asr_model').value = config.asr_model || 'large-v3';
     $('#diarization_mode').value = config.diarization_mode || (config.memory_mode === 'parallel' ? 'resident' : 'serial');
-    for (const id of ['t2med_url','commander_url','commander_token','listen_host','server_token','remote_llm_url','remote_llm_token','remote_diar_url','remote_diar_token','hf_token','prompt']) $('#' + id).value = config[id] || '';
+    for (const id of ['t2med_url','commander_url','commander_token','listen_host','server_token','remote_llm_url','remote_llm_token','remote_diar_url','remote_diar_token','hf_token','prompt','multilingual_prompt']) $('#' + id).value = config[id] || '';
     for (const id of ['t2med_insecure','auth_enabled','asr_on_demand','diarization']) $('#' + id).checked = Boolean(config[id]);
   }
 
@@ -1003,6 +1008,11 @@
     $('#remote_llm_url').addEventListener('input',()=>{$('#remote_llm_token').value='';});
     $('#commander_url').addEventListener('input',()=>{$('#commander_token').value='';});
     $('#reset-prompt').addEventListener('click', () => { const activeFields = [...config.fields]; config.prompt = bootstrap.default_prompt; $('#prompt').value = bootstrap.default_prompt; config.fields = activeFields; validated = false; });
+    $('#reset-multilingual').addEventListener('click', () => {
+      config.multilingual_prompt = bootstrap.default_multilingual_prompt;
+      $('#multilingual_prompt').value = config.multilingual_prompt;
+      validated = false;
+    });
     $('#probe-server').addEventListener('click', probeServer);
     $('#back').addEventListener('click', () => { if (currentStep > 1 && !installing) { currentStep--; renderStep(); } });
     $('#next').addEventListener('click', async () => {

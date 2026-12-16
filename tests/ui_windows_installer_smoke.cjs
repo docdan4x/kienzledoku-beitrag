@@ -1,18 +1,8 @@
 // Windows variant of the real shared wizard. No installers or network services run.
 const assert=require('node:assert/strict');
-const fs=require('node:fs');const path=require('node:path');const {spawnSync}=require('node:child_process');const {chromium}=require('playwright');
+const fs=require('node:fs');const path=require('node:path');const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'..');
-const fixture=spawnSync(process.argv[2]||'/opt/homebrew/bin/python3.12',['-c',`import json, tempfile, os
-from unittest.mock import patch
-from installer import windows_core as w
-import kienzledoku_config as c
-with tempfile.TemporaryDirectory() as d, patch.dict(os.environ,LOCALAPPDATA=d,HF_TOKEN='hf_synthetic',HF_HOME=d), patch.object(c,'load',return_value=c.defaults()), patch.object(c,'read_commander_token',return_value=''):
- hw=w.hardware(dict(previous={},installed_models={'9b-q6':1024},hardware=dict(Build=26100,Architecture='AMD64',RamBytes=64*2**30,Gpus=[dict(Index=0,Uuid='GPU-00000000-0000-0000-0000-000000000001',Name='RTX 3090',VramMiB=4096),dict(Index=1,Uuid='GPU-00000000-0000-0000-0000-000000000002',Name='RTX 3090',VramMiB=24576)],Addresses=[dict(IPAddress='10.0.83.50')])) )
- b=w.bootstrap(hw);b['csrf']='synthetic';b['production_key']=True;b['prompt_encoding_repaired']=True
- b['defaults'].update(cache_directory='C:\\\\Models',install_directory='C:\\\\Programs\\\\kienzledoku Server')
- print(json.dumps(b))
-`],{cwd:root,encoding:'utf8'});
-assert.equal(fixture.status,0,fixture.stderr);const bootstrap=JSON.parse(fixture.stdout);
+const bootstrap = require('./fixtures/windows_bootstrap.cjs');
 (async()=>{
  const browser=await chromium.launch({channel:'chrome',headless:true});
  try{
@@ -105,9 +95,11 @@ assert.equal(fixture.status,0,fixture.stderr);const bootstrap=JSON.parse(fixture
  await page.locator('#windows-advanced summary').click();await page.locator('#wsl_ram_gib').selectOption('28');
  await page.screenshot({path:'/private/tmp/kienzledoku-win172-wizard.png'});
  await page.locator('#next').click();assert.equal(await page.locator('#prompt-encoding-notice').isVisible(),true);
+ await page.locator('#multilingual_prompt').fill('Test Übersetzung.');
  await page.locator('#prompt').fill('Vorläufige Änderung');await page.locator('#reset-prompt').click();assert.equal(await page.locator('#prompt').inputValue(),bootstrap.default_prompt);assert((await page.locator('#prompt').inputValue()).includes('ausschließlich'));
  await page.locator('#prompt').fill('Äußere Befunde: Übelkeit, Größe – vollständig dokumentieren.');await page.locator('#field-list input[value=ekg]').check();
  await page.locator('#next').click();
+ assert.equal(sent.multilingual_prompt,'Test Übersetzung.');
  assert.equal(sent.reanalysis_unload,'always');assert.deepEqual(sent.cleanup_models,['9b-q6']);assert.equal(sent.cleanup_confirmed,true);
  assert.deepEqual(sent.gpu_uuids,{asr:'GPU-00000000-0000-0000-0000-000000000001',diar:'GPU-00000000-0000-0000-0000-000000000001',llm:'GPU-00000000-0000-0000-0000-000000000002'});assert.equal(sent.quality_models.basis,'gemma4-e4b-qat-q4');assert.equal(sent.mode,'combined');assert.equal(sent.parallel_model,'gemma12-q8');assert.equal(sent.default_model,'gemma12-q8');assert.equal(sent.wsl_ram_gib,28);assert.equal(sent.diarization_mode,'with_asr');assert.equal(sent.quality_models.sehr_gruendlich,'27b-q4');assert.equal(sent.prompt,'Äußere Befunde: Übelkeit, Größe – vollständig dokumentieren.');assert(sent.fields.includes('ekg'));
  fail=true;await page.locator('#next').click();await page.locator('#retry-install').waitFor({state:'visible'});assert.match(await page.locator('#install-error').textContent(),/Update-Konflikt/);

@@ -388,6 +388,8 @@ def configure(cfg,hw):
         lines=[line for line in token_file.read_text().splitlines() if not line.startswith('KIENZLEDOKU_REMOTE_DIAR_TOKEN=')]
         write(token_file,'\n'.join(lines)+'\n'+('KIENZLEDOKU_REMOTE_DIAR_TOKEN='+secret+'\n' if secret else ''),0o600)
     server=runtime_settings(cfg,hw)
+    if cfg.get('MultilingualPromptText'):
+        write(CONFIG/'prompt_multilingual.txt',cfg['MultilingualPromptText'])
     write(CONFIG/'prompt_documentation.txt',cfg.get('PromptText') or (APP/'prompt_documentation.txt').read_text())
     write(CONFIG/'installer.json',json.dumps(server,indent=2)+'\n')
     save('windows-config.json',cfg)

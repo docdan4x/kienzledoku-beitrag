@@ -65,6 +65,15 @@ class ServerTests(unittest.TestCase):
                 with self.subTest(server=server.__name__, probabilities=probabilities):
                     self.assertEqual(expected, server.choose_language(probabilities))
 
+    def test_broader_whisper_detection_only_on_longer_segments(self):
+        for server in (turbo, mlx):
+            for code in ('pt', 'fa', 'el', 'nl', 'cs', 'ja'):
+                probs = {code: .96, 'de': .04}
+                self.assertEqual('de', server.choose_language(probs, 1.99))
+                self.assertEqual(code, server.choose_language(probs, 2.0))
+            self.assertEqual('de', server.choose_language({'de': .07, 'nl': .93}, 10))
+            self.assertEqual('ru', server.choose_language({'de': .02, 'ru': .98}, .5))
+
     def test_form_field_is_optional_and_strict(self):
         for fields, expected in [((), 'de'), (((b'language', b'de'),), 'de'),
                                  (((b'language', b'de'), (b'kienzledoku_multilingual', b'0')), 'de'),
@@ -106,7 +115,7 @@ class ServerTests(unittest.TestCase):
         self.assertEqual('pl', decoder.transcribe.call_args.kwargs['language'])
         self.assertIs(True, reply['multilingual'])
 
-    def test_fixed_prompt_part_demands_german_even_with_own_prompt(self):
+    def test_standard_contract_remains_independent_of_translation(self):
         # Nur die beiden Prompt-Funktionen laden: Der ganze Commander braucht Python 3.11.
         for path in ('kienzledoku_commander/api.py', 'server-windows/linux/runtime/kienzledoku_commander/api.py'):
             tree = ast.parse((ROOT / path).read_text(encoding='utf-8'))
@@ -116,7 +125,7 @@ class ServerTests(unittest.TestCase):
             with self.subTest(path=path):
                 prompt = scope['active_prompt']('Eigener Prompt.', ('anamnese',))
                 self.assertTrue(prompt.startswith('Eigener Prompt.'))
-                self.assertIn('Schreibe alle Felder auf Deutsch', prompt)
+                self.assertNotIn('Schreibe alle Felder auf Deutsch', prompt)
                 self.assertIn('"anamnese": ""', prompt)
 
 
@@ -152,7 +161,7 @@ class ClientTests(unittest.TestCase):
     def test_question_and_answer_are_sent_separately(self):
         seen = []
 
-        def spans(pcm, enabled, multilingual):
+        def spans(pcm, enabled, multilingual, pause_ms):
             seen.append((enabled, multilingual))
             return [{'start': 0, 'end': 8000}, {'start': 8000, 'end': 16000}] if multilingual else [{'start': 0, 'end': 16000}]
         for multilingual, calls in ((False, 1), (True, 2)):
@@ -194,19 +203,81 @@ class ClientTests(unittest.TestCase):
             config.save(config.defaults(), path)
             manager = speech.SpeechRecognitionManager(directory, config_path=str(path))
             self.assertIs(False, manager.snapshot()['multilingual'])
-            manager.set_audio_controls(True, -50, True)
+            manager.multilingual_prompt = 'Übersetzen'
+            manager.set_multilingual(True)
+            self.assertTrue(manager.snapshot()['multilingual'])
             fresh = speech.SpeechRecognitionManager(directory, config_path=str(path))
-            self.assertIs(True, fresh.snapshot()['multilingual'])
+            self.assertIs(False, fresh.snapshot()['multilingual'])
             before = path.read_bytes()
             with self.assertRaises(ValueError):
-                manager.set_audio_controls(True, -50, 1)
+                manager.set_multilingual(1)
             self.assertEqual(before, path.read_bytes())
+
+    def test_window_default_prompt_selection_and_old_server(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory, 'config.toml')
+            cfg = config.defaults()
+            cfg['record']['multilingual'] = True
+            config.save(cfg, path)
+            manager = speech.SpeechRecognitionManager(directory, config_path=str(path))
+            settings = dict(fields=['anamnese'], prompt='Normal', prompt_template='Normal')
+            manager.commander = mock.Mock()
+            manager.commander.documentation_settings.return_value = settings
+            manager.load_documentation_settings()
+            self.assertFalse(manager.snapshot()['multilingual'])
+            with self.assertRaises(ValueError):
+                manager.set_multilingual(True)
+            fresh = speech.SpeechRecognitionManager(directory, config_path=str(path))
+            fresh.commander = mock.Mock()
+            fresh.commander.documentation_settings.return_value = dict(settings, multilingual_prompt='Extra')
+            fresh.load_documentation_settings()
+            self.assertEqual(fresh.snapshot()['active_prompt'], 'Extra')
+            fresh.quality_profiles = [dict(id='@small')]
+            fresh.commander.extract.return_value = (dict(anamnese='Test'), dict(
+                notice='', requested_quality='@small', used_quality='@small'))
+            fresh.set_multilingual(False)
+            fresh._document_text('Test')
+            self.assertNotIn('multilingual', fresh.commander.extract.call_args.kwargs)
+            self.assertEqual(fresh.snapshot()['active_prompt'], 'Normal')
+            fresh.set_multilingual(True)
+            fresh._handle_event(dict(type='final_block', text='Hello', multilingual=True))
+            fresh.set_multilingual(False)
+            fresh._document_text('Hello. Guten Tag.', reanalysis=True)
+            self.assertTrue(fresh.commander.extract.call_args.kwargs['multilingual'])
+            self.assertTrue(fresh.commander.extract.call_args.kwargs['reanalysis'])
+            self.assertEqual(fresh.snapshot()['active_prompt'], 'Extra')
+            self.assertTrue(config.load(path)['record']['multilingual'])
+
+    def test_separate_pauses_and_validation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory, 'config.toml')
+            config.save(config.defaults(), path)
+            one = speech.SpeechRecognitionManager(directory, config_path=str(path))
+            other = speech.SpeechRecognitionManager(directory, config_path=str(path))
+            one.set_audio_controls(True, -50, 1800, 500)
+            other.set_audio_controls(True, -50, 2000, 700)
+            saved = config.load(path)['record']
+            self.assertEqual((saved['vad_pause_ms'], saved['multilingual_pause_ms']), (1800, 700))
+            before = path.read_bytes()
+            for value in (True, 100, 550, 3100, '500'):
+                with self.assertRaises(ValueError):
+                    one.set_audio_controls(True, -50, value, 500)
+            self.assertEqual(before, path.read_bytes())
+        detect = mock.Mock(return_value=[])
+        with mock.patch.dict('sys.modules', kienzledoku_vad_model=SimpleNamespace(
+                get_speech_timestamps=detect, np=mock.MagicMock())):
+            for multi, pause, kwargs in [(False, 2000, {}), (False, 1800, {'min_silence_duration_ms': 1800}),
+                                         (True, 700, {'min_silence_duration_ms': 700, 'speech_pad_ms': 250})]:
+                args = self.args(multi)
+                args.audio_controls.update(True, -50, multi, pause if not multi else 2000, 700)
+                asyncio.run(asr.transcribe_vad_block(args, 'synthetic', PCM, self.job, 0))
+                self.assertEqual(detect.call_args.kwargs, kwargs)
 
     def test_configuration_from_1_9_2_stays_valid(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory, 'config.toml')
             config.save(config.defaults(), path)
-            lines = [line for line in path.read_text(encoding='utf-8').splitlines() if 'multilingual' not in line]
+            lines = [line for line in path.read_text(encoding='utf-8').splitlines() if 'multilingual' not in line and 'vad_pause_ms' not in line]
             path.write_text('\n'.join(lines) + '\n', encoding='utf-8')
             self.assertIs(False, config.load(path)['record']['multilingual'])
 

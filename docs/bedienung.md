@@ -49,16 +49,27 @@ Pausen bleiben zeitlich erhalten.
 
 ## Mehrsprachige Gespräche
 
-**Mehrsprachig** in den Aufnahme-Einstellungen oder in den Clienteinstellungen
-einschalten, wenn ein Gespräch ganz oder teilweise in einer Fremdsprache geführt
-wird. Der Schalter ist nach der Installation aus, wird für diesen Client
-gespeichert und gilt ab dem nächsten Audioblock.
+In der Titelleiste schaltet **Mehrsprachig** (Globus) die Spracherkennung
+für das aktuelle Fenster um. Die Änderung wirkt ab dem nächsten verarbeiteten
+Audioblock. **Einstellungen** legt den Startwert für neue Fenster fest.
+Bei der Erstinstallation ist er aus. Bei einem älteren Commander ohne
+mehrsprachigen Prompt bleibt Record im deutschen Modus und blendet den Schalter aus.
 
-Whisper bestimmt dann für jeden Sprachabschnitt die Sprache und schreibt in dieser
-Sprache mit: Englisch, Französisch, Italienisch, Spanisch, Polnisch, Rumänisch,
-Russisch, Ukrainisch, Türkisch oder Arabisch. Ist ein Abschnitt nicht sicher
-fremdsprachig, bleibt es bei Deutsch. Das LLM schreibt die Dokumentation immer auf
-Deutsch und übersetzt dabei.
+Unter **Aufnahme-Einstellungen** lässt sich während der Aufnahme die **VAD-Pause**
+zwischen 0,2 und 3 Sekunden einstellen. Record merkt sich beide Werte getrennt.
+Bei Deutsch sind 2 Sekunden voreingestellt, bei Mehrsprachig 0,5 Sekunden.
+Kürzere Pausen helfen, wenn Frage und Antwort in verschiedenen Sprachen erfolgen.
+
+Whisper schreibt erkannte Abschnitte in der Originalsprache mit. Für kurze
+Antworten unter zwei Sekunden prüft Record neben Deutsch auch Englisch,
+Französisch, Italienisch, Spanisch, Polnisch, Rumänisch, Russisch, Ukrainisch,
+Türkisch und Arabisch. Für längere Abschnitte kommen weitere Whisper-Sprachen
+hinzu. Bei Unsicherheit bevorzugt Record Deutsch.
+
+Sobald das Gespräch einen mehrsprachig transkribierten Abschnitt enthält,
+verwendet Commander für den Gesamttext und erneute Zusammenfassungen den
+mehrsprachigen Prompt. Die Voreinstellung verlangt eine deutsche Dokumentation.
+Das Ausschalten des Globus stellt neue Audioabschnitte wieder auf Deutsch.
 
 - Übersetzte Angaben besonders genau prüfen, vor allem Dosierungen, Verneinungen
   und Zeitangaben. Das Transkript zeigt den Wortlaut in der Originalsprache.
@@ -72,8 +83,9 @@ Deutsch und übersetzt dabei.
   einer Sprache zugeordnet wird.
 - Einzelne Wörter wie „Ja“ oder „Nein“ lassen sich keiner Sprache sicher zuordnen und
   können falsch im Transkript stehen. Wichtige Antworten auf Deutsch wiederholen.
-- Der KI-Server muss die Funktion kennen. Ein älterer Server schreibt weiter nur
-  Deutsch mit; Record weist während der Aufnahme darauf hin.
+- Erkennt ein älterer Spracherkennungsdienst die Umschaltung trotz aktuellem
+  Commander nicht, zeigt Record eine Warnung. Vor einer erneuten Zusammenfassung
+  das erhaltene Transkript prüfen.
 
 ## Längere Gespräche
 

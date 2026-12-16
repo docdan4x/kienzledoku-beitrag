@@ -24,7 +24,7 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from kienzledoku_document import DEFAULT_DOCUMENT_FIELDS, DOCUMENT_FIELDS, DOCUMENT_LABELS, validate_fields
+from kienzledoku_document import DEFAULT_DOCUMENT_FIELDS, DOCUMENT_FIELDS, DOCUMENT_LABELS, validate_fields, multilingual_template
 from kienzledoku_product_key import production_build
 from kienzledoku_config import DEFAULT_COMMANDER_URL
 
@@ -132,6 +132,9 @@ def defaults(hw=None, support=None):
     prompt = support/'commander/prompt.txt'
     if prompt.is_file():
         cfg['prompt'] = prompt.read_text()
+    second = support/'commander/prompt_multilingual.txt'
+    cfg['multilingual_prompt'] = (second.read_text() if second.is_file()
+                                  else multilingual_template(cfg['prompt']))
     if SEPARATE_CLIENT and cfg['mode'] == 'client':
         cfg['mode'] = 'server'
     cfg['hf_token'] = huggingface_token(support)
@@ -155,7 +158,8 @@ def bootstrap(hw=None, support=None):
         models.append(entry)
     return dict(version=VERSION, hardware=hw, mac_memory=True, model_inventory_unavailable=unavailable, models=models,separate_client=SEPARATE_CLIENT,production_key=production_build(ROOT),
                 fields=[dict(id=f,label=DOCUMENT_LABELS[f],default=f in DEFAULT_DOCUMENT_FIELDS) for f in DOCUMENT_FIELDS],
-                defaults=defaults(hw,support), default_prompt=(ROOT/'prompt_documentation.txt').read_text(), docs_url=DOCS_URL)
+                defaults=defaults(hw,support), default_prompt=(ROOT/'prompt_documentation.txt').read_text(),
+                default_multilingual_prompt=multilingual_template((ROOT/'prompt_documentation.txt').read_text()), docs_url=DOCS_URL)
 
 
 def address(value):
@@ -189,6 +193,9 @@ def validate(cfg, hw=None):
     fields=validate_fields(cfg['fields'])
     if list(fields)!=cfg['fields']: raise ValueError('Dokumentationsfelder müssen in der vorgesehenen Reihenfolge stehen.')
     if not isinstance(cfg['prompt'],str) or not cfg['prompt'].strip() or len(cfg['prompt'])>65536: raise ValueError('Bitte einen Prompt mit höchstens 65.536 Zeichen eingeben.')
+    second = cfg['multilingual_prompt']
+    if not isinstance(second, str) or not second.strip() or len(second) > 200000:
+        raise ValueError('Der mehrsprachige Prompt fehlt oder ist zu lang.')
     if not isinstance(cfg['selected_models'],list) or len(set(cfg['selected_models']))!=len(cfg['selected_models']): raise ValueError('Ungültige Modellauswahl.')
     models={m['id']:m for m in CATALOG}
     if any(m not in models for m in cfg['selected_models']): raise ValueError('Unbekanntes Modell.')
@@ -650,6 +657,8 @@ class Installer:
                 previous_plist=plist.read_bytes() if plist.exists() else None
                 self._stop_commander(domain,label)
                 replace(commander/'prompt.txt',cfg['prompt'])
+                if local_role(cfg,'llm'):
+                    replace(commander/'prompt_multilingual.txt',cfg['multilingual_prompt'])
                 replace(credentials_path,json.dumps(credentials))
                 replace(commander/'config.toml',candidate.read_bytes())
                 service={'Label':label,'ProgramArguments':[str(runtime),str(version/'installer/service_main.py'),str(commander/'config.toml'),str(credentials_path)],'RunAtLoad':True,'KeepAlive':{'SuccessfulExit':False},'WorkingDirectory':str(version),'EnvironmentVariables':{'PYTHONUNBUFFERED':'1','PYTHONDONTWRITEBYTECODE':'1'},'ThrottleInterval':10,'ProcessType':'Background','ExitTimeOut':120}

@@ -37,6 +37,20 @@ class InstallerTests(unittest.TestCase):
         self.assertFalse(self.cfg['auth_enabled']); self.assertTrue(self.cfg['asr_on_demand'])
         self.assertEqual(self.cfg['memory_mode'],'serial')
         core.validate(self.cfg,HW)
+    def test_separate_prompt_templates_survive_upgrade(self):
+        directory = self.root / 'commander'
+        directory.mkdir()
+        (directory / 'prompt.txt').write_text('Eigener Text')
+        cfg = core.defaults(HW, self.root)
+        self.assertEqual(cfg['prompt'], 'Eigener Text')
+        self.assertIn('Eigener Text', cfg['multilingual_prompt'])
+        (directory / 'prompt_multilingual.txt').write_text('Eigene Übersetzung')
+        cfg = core.defaults(HW, self.root)
+        self.assertEqual(cfg['multilingual_prompt'], 'Eigene Übersetzung')
+        cfg['multilingual_prompt'] = ' '
+        with self.assertRaises(ValueError):
+            core.validate(cfg, HW)
+
     def test_existing_installer_version_is_never_overwritten(self):
         from installer import build_macos
         artifact=self.root/('kienzledoku-'+core.VERSION+'-macOS-arm64.dmg')

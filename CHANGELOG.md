@@ -2,8 +2,8 @@
 
 ## Unveröffentlicht
 
-- **Mehrsprachige Gespräche.** Mit dem Schalter „Mehrsprachig“ schreibt Whisper fremdsprachige Abschnitte in ihrer Sprache mit, die Dokumentation entsteht auf Deutsch. Unterstützt werden Englisch, Französisch, Italienisch, Spanisch, Polnisch, Rumänisch, Russisch, Ukrainisch, Türkisch und Arabisch. Ab Werk ist der Schalter aus. Client und Server müssen aktualisiert sein.
-- **Dokumentation immer auf Deutsch.** Der feste Teil hinter dem Dokumentations-Prompt verlangt deutsche Textfelder und eine genaue Übersetzung ohne Ergänzungen. Das gilt auch bei eigenen Prompts und beim erneuten Zusammenfassen.
+- **Mehrsprachige Gespräche.** Der Globus in der Titelleiste gilt für das aktuelle Record-Fenster. Die Einstellungen bestimmen den Startwert. Die VAD-Pause wird für Deutsch und Mehrsprachig getrennt gespeichert. Ab zwei Sekunden berücksichtigt die Spracherkennung weitere Whisper-Sprachen.
+- **Zwei Dokumentationsprompts.** Der deutsche Standard bleibt wie in 1.9.2. Der Installer bietet eine eigene Vorlage für mehrsprachige Gespräche. Mit älteren Commandern bleibt der deutsche Modus verfügbar.
 
 ## 1.9.2 — Linux, Windows und macOS, 07.12.2026
 

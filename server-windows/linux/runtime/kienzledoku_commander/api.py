@@ -12,6 +12,7 @@ import socket
 import threading
 from urllib.parse import parse_qs, urlsplit, urlencode
 
+from kienzledoku_document import multilingual_template
 from .hardware import HardwareProbe
 from .benchmark_api import dispatch
 from .config import LABELS
@@ -42,9 +43,7 @@ def technical_contract(fields):
     return ("\n\nUnveränderlicher technischer Ausgabevertrag:\n"
             "Gib ausschließlich ein gültiges JSON-Objekt ohne Markdown oder Zusatztext aus. "
             "Es muss exakt die gewählten Textfelder in dieser Reihenfolge enthalten: %s. "
-            "Nicht belegte Felder bleiben leere Zeichenketten. Keine weiteren Felder. "
-            "Schreibe alle Felder auf Deutsch, auch wenn das Gespräch ganz oder teilweise in einer anderen Sprache "
-            "geführt wurde. Übersetze genau und ohne Ergänzungen.\n%s" % (labels, example))
+            "Nicht belegte Felder bleiben leere Zeichenketten. Keine weiteren Felder.\n%s" % (labels, example))
 
 
 def active_prompt(template, fields):
@@ -65,6 +64,11 @@ class API(ThreadingHTTPServer):
         self.prompt_template = Path(commander.settings.prompt_path).read_text(encoding="utf-8")
         self.fields = tuple(commander.settings.enabled_fields)
         self.prompt = active_prompt(self.prompt_template, self.fields)
+        second = Path(commander.settings.prompt_path).with_name("prompt_multilingual.txt")
+        template = second.read_text(encoding="utf-8") if second.exists() else multilingual_template(self.prompt_template)
+        if not template.strip() or len(template) > 202000:
+            raise ValueError("Ungültiger mehrsprachiger Dokumentationsprompt.")
+        self.multilingual_prompt = active_prompt(template, self.fields)
         self.profiles = None
         self.model_options = []
         if ":" in address[0]:
@@ -80,6 +84,11 @@ class API(ThreadingHTTPServer):
                 self.fields = validate_fields(remote_settings["fields"])
                 self.prompt = remote_settings["prompt"]
                 self.prompt_template = remote_settings["prompt_template"]
+                # A legacy remote LLM must not advertise local-only capabilities.
+                self.multilingual_prompt = remote_settings.get("multilingual_prompt")
+                if self.multilingual_prompt is not None and (not isinstance(self.multilingual_prompt, str)
+                        or not self.multilingual_prompt.strip() or len(self.multilingual_prompt) > 204000):
+                    raise ValueError()
                 self.profiles = remote_profiles["data"]
                 options = remote_profiles.get("model_options", [])
                 if not isinstance(options, list) or len(options) > 64 or any(
@@ -201,17 +210,23 @@ class Handler(BaseHTTPRequestHandler):
             raise BackendFailure("Eine Commander-Weiterleitung darf nicht verkettet werden.")
         self.server.refresh_remote()
         if extraction:
-            if set(value) - {"quality", "transcript", "request_id", "recording_finalized", "reanalysis"}:
+            if set(value) - {"quality", "transcript", "request_id", "recording_finalized", "reanalysis", "prompt_profile"}:
                 raise InvalidRequest()
             if type(value.get("reanalysis", False)) is not bool:
                 raise InvalidRequest()
+            profile = value.get("prompt_profile", "standard")
+            if profile not in ("standard", "multilingual"):
+                raise InvalidRequest()
+            prompt = self.server.multilingual_prompt if profile == "multilingual" else self.server.prompt
+            if not prompt:
+                raise InvalidRequest("Dieses Promptprofil ist nicht verfügbar.")
             text = value.get("transcript")
             if not isinstance(text, str) or not text.strip():
                 raise InvalidRequest()
             quality = value.get("quality")
             if not cfg.remote_llm_url:
                 quality = cfg.quality(quality)
-            payload = {"messages": [{"role": "system", "content": self.server.prompt},
+            payload = {"messages": [{"role": "system", "content": prompt},
                 {"role": "user", "content": text}], "temperature": 0, "max_tokens": 1600,
                 "response_format": {"type": "json_object"}}
         else:
@@ -315,6 +330,8 @@ class Handler(BaseHTTPRequestHandler):
                 value = {"fields": list(self.server.fields), "prompt": self.server.prompt,
                          "prompt_template": self.server.prompt_template,
                          "default_quality": getattr(self.server.commander.runtime, "remote_default", self.server.commander.settings.default)}
+                if self.server.multilingual_prompt and "llm" in self.server.commander.settings.enabled_roles:
+                    value["multilingual_prompt"] = self.server.multilingual_prompt
             elif not post and url.path in ("/v1/models", "/v1/runtime/profiles"):
                 if hop and self.server.commander.settings.remote_llm_url:
                     raise BackendFailure("Eine Commander-Weiterleitung darf nicht verkettet werden.")

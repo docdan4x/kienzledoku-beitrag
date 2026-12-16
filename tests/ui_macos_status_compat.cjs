@@ -9,7 +9,7 @@ const zlib = require('node:zlib');
 const {chromium} = require('playwright');
 const root = path.resolve(__dirname, '..');
 const oldRoot = process.argv[2];
-assert.ok(oldRoot, 'Pass the extracted 1.7.1 Mac payload');
+assert.ok(oldRoot, 'Pass the extracted reference Mac payload');
 
 function pixels(png) {
   let width, height, channels;
@@ -66,7 +66,7 @@ function sameRendering(a, b) {
       fs.writeFileSync(path.join(directory, 'config.toml'), '[commander]\nenabled = true\nurl = "http://10.0.83.140:8185"\n');
       const child = spawn(process.argv[3] || 'python3', ['-u', 'tests/fixtures/ui_record_session.py'], {
         cwd:root, env:{...process.env, PYTHONDONTWRITEBYTECODE:'1', KIENZLEDOKU_CONFIG_DIR:directory,
-          KIENZLEDOKU_TEST_SOURCE_ROOT:source, KIENZLEDOKU_TEST_COMMANDER_UI:'single', KIENZLEDOKU_TEST_WINDOWS_LAYOUT:'0'},
+          KIENZLEDOKU_TEST_SOURCE_ROOT:source, KIENZLEDOKU_TEST_LEGACY_COMMANDER:'1', KIENZLEDOKU_TEST_COMMANDER_UI:'single', KIENZLEDOKU_TEST_WINDOWS_LAYOUT:'0'},
         stdio:['ignore','pipe','pipe'],
       });
       children.push(child);
@@ -113,13 +113,13 @@ function sameRendering(a, b) {
           for (const [i, page] of pages.entries()) {
             fs.writeFileSync(prefix + '.' + i + '.html', await page.locator('.record-heading').evaluate(el => el.outerHTML));
           }
-          throw new Error(`Mac header differs from 1.7.1: ${width}px, ${status}`);
+          throw new Error(`Mac header differs from the reference version: ${width}px, ${status}`);
         }
         if (width === 1440 && current === 'ready' && process.argv[4]) fs.writeFileSync(process.argv[4], screenshots[1]);
         checks++;
       }
     }
-    console.log(`PASS: Mac header matches 1.7.1 at ${checks} width/state combinations; identical geometry, at most 16 edge channels differing by 1/255 (version label normalised, Chromium on Mac).`);
+    console.log(`PASS: Mac header matches the reference version at ${checks} width/state combinations; identical geometry, at most 16 edge channels differing by 1/255 (version label normalised, Chromium on Mac).`);
   } finally {
     if (browser) await browser.close();
     for (const child of children) {

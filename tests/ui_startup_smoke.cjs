@@ -88,12 +88,12 @@ async function scenario(browser, externalEntry, setup = false) {
     if (setup) {
       phase = 'installer server entry';
       await page.locator('input[name="connection.target"]').fill('https://t2med.invalid:16567/aps/fhir/api/r4');
-      for (const [name, port] of [['asr',8179], ['diarization',8183], ['llm',8080]]) {
-        await page.locator('input[name="services.' + name + '"]').fill('http://synthetic.invalid:' + port);
-      }
+      await page.locator('input[name="commander.url"]').fill('http://synthetic.invalid:8185');
+      assert.equal(await page.locator('input[name="record.multilingual"]').count(), 0);
       assert.equal(await page.locator('input[name="record.microphone"]').count(), 0);
     } else {
       phase = 'microphone entry';
+      await page.locator('input[name="record.multilingual"]').check();
       await page.locator('input[name="record.microphone"]').fill('Synthetisches Testmikrofon Ä');
     }
     phase = 'save submission';
@@ -113,7 +113,10 @@ async function scenario(browser, externalEntry, setup = false) {
     assert.match(saved, setup ? /Vorhandenes Mikrofon Ä/ : /Synthetisches Testmikrofon Ä/);
     if (setup) {
       assert.match(saved, /https:\/\/t2med.invalid:16567\/aps\/fhir\/api\/r4/);
-      for (const port of [8179,8183,8080]) assert.ok(saved.includes('http://synthetic.invalid:' + port));
+      assert.ok(saved.includes('http://synthetic.invalid:8185'));
+      assert.match(saved, /multilingual = false/);
+    } else {
+      assert.match(saved, /multilingual = true/);
     }
     assert.equal(await page.locator('select[name="connection.mode"]').inputValue(), 'direct');
     assert.equal(failures.length, 0);

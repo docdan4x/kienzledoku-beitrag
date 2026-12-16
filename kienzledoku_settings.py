@@ -25,7 +25,7 @@ FIELDS = [
  ('connection', 'allow_insecure_tls', 'Lokales T2med-Zertifikat ohne Prüfung akzeptieren', 'checkbox'),
  ('commander', 'url', 'Commander-Adresse', 'text'),
  ('record', 'diarization', 'Sprechertrennung verwenden', 'checkbox'),
- ('record', 'multilingual', 'Mehrsprachig: fremdsprachige Gespräche erkennen, Dokumentation auf Deutsch', 'checkbox'),
+ ('record', 'multilingual', 'Mehrsprachig für neue Record-Fenster einschalten (Dokumentation auf Deutsch)', 'checkbox'),
  ('record', 'microphone', 'Mikrofon (leer = Standard; Auswahl auch in der Aufnahme)', 'text'),
  ('record', 'output_mode', 'Dokumentationsformat', 'output'),
  ('record', 'single_code', 'Kürzel für Freitext', 'text'),

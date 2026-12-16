@@ -74,11 +74,16 @@ def audio_input(content_type,body):
     return frames, language, vad_filter
 
 
-def choose_language(probabilities):
-    """Eine Fremdsprache nur, wenn der Abschnitt insgesamt sicher nicht Deutsch ist."""
-    foreign={code:probabilities.get(code,0.0) for code in MULTILINGUAL_LANGUAGES}
-    if sum(foreign.values())<MULTILINGUAL_MIN_PROBABILITY:return 'de'
-    return max(foreign,key=foreign.get)
+def choose_language(probabilities, duration=0):
+    """Keep the original short-answer rule. Broaden detection on longer speech."""
+    foreign = {code: probabilities.get(code, 0.0) for code in MULTILINGUAL_LANGUAGES}
+    if sum(foreign.values()) >= MULTILINGUAL_MIN_PROBABILITY:
+        return max(foreign, key=foreign.get)
+    if duration >= 2.0:
+        candidates = {code: p for code, p in probabilities.items() if code != 'de'}
+        if sum(candidates.values()) >= MULTILINGUAL_MIN_PROBABILITY:
+            return max(candidates, key=candidates.get)
+    return 'de'
 
 
 def transcribe(frames, language, vad_filter=False):
@@ -87,7 +92,7 @@ def transcribe(frames, language, vad_filter=False):
     multilingual = language == 'auto'
     if multilingual:
         _best,_probability,ranked=MODEL.detect_language(audio)
-        language=choose_language(dict(ranked))
+        language=choose_language(dict(ranked), len(frames) / 32000)
     parts,info=MODEL.transcribe(audio,language=language,word_timestamps=True,condition_on_previous_text=False,vad_filter=vad_filter,beam_size=5)
     no_speech = vad_filter and info.duration_after_vad == 0
     if no_speech:

@@ -39,7 +39,7 @@ für beliebig lange Gespräche auf anderen Systemen.
 
 ## Einstellungen
 
-Modelle, Stufenzuordnung, Prompt und Dokumentationsfelder gehören zum Commander.
+Modelle, Stufenzuordnung, Prompts und Dokumentationsfelder gehören zum Commander.
 Der Client erhält die verfügbaren Stufen **Basis**, **Gründlich** und
 **Sehr gründlich**. Bei nur einer verfügbaren Stufe entfällt die Auswahl.
 Der aktive Prompt ist unter **Technische Informationen** einsehbar.
@@ -57,15 +57,26 @@ Die VAD- und Stilleschwellenwerte bleiben pro Client erhalten. VAD läuft lokal
 auf der CPU. Das Pegel-Gate verändert nur die ASR-Arbeitskopie und erhält die
 Zeitachse; das Originalaudio für die Sprecherzuordnung bleibt im RAM.
 
-Mit `multilingual = true` sendet Record zu jedem Abschnitt zusätzlich das Feld
-`kienzledoku_multilingual=1`; `language` bleibt `de`. Whisper prüft dann vor der
-Transkription die Sprache. Erreichen die unterstützten Fremdsprachen zusammen
-mindestens 0,95 Wahrscheinlichkeit, gilt die wahrscheinlichste davon, sonst Deutsch.
-Darunter hält Whisper kurze deutsche Antworten zu oft für Englisch. Außerdem teilt
-VAD den Audioblock in diesem Modus schon bei 0,5 statt 2 Sekunden Pause, damit Frage
-und Antwort getrennt geprüft werden.
-Die Antwort enthält `multilingual: true` und in `language` die verwendete Sprache.
-`language=auto` bewirkt am Endpunkt dasselbe. Ältere Server ignorieren das Feld.
+Der Client liest den optionalen Eintrag `multilingual_prompt` aus
+`GET /v1/documentation/settings`. Ohne ihn bleibt die deutsche Verarbeitung
+aktiv. Beim Umschalten ändert sich nur das aktuelle Fenster. Für Mehrsprachig
+sendet Record zusätzlich `kienzledoku_multilingual=1` zum ASR-Dienst und
+behält `language=de` bei. Der Dienst bestätigt den Modus mit
+`multilingual: true`. Der Whisper-Code `language=auto` am bisherigen
+Final-Block-Endpunkt behält dieselbe Erkennung wie der Schalter.
+
+Die zehn bisher unterstützten Fremdsprachen haben Vorrang, wenn ihre
+Wahrscheinlichkeiten zusammen mindestens 0,95 ergeben. Andernfalls gilt für
+Segmente ab zwei Sekunden dieselbe Schwelle für alle Whisper-Sprachen außer
+Deutsch. Das Modell verwendet die wahrscheinlichste Fremdsprache der passenden
+Gruppe. In allen übrigen Fällen bleibt es bei Deutsch.
+
+`POST /v1/documentation/extract` verwendet ohne Profil die Standardvorlage.
+`prompt_profile` akzeptiert `standard` und `multilingual`. Das zweite Profil
+liest `prompt_multilingual.txt` im Verzeichnis der Standardvorlage. Fehlt die
+Datei, ergänzt der Commander die vorhandene Vorlage um die Übersetzungsanweisung.
+Beide Profile erhalten denselben technischen Vertrag für die gewählten
+JSON-Felder. Bei verteiltem Betrieb liefert der LLM-Commander die Prompts.
 
 ## Wenn etwas nicht funktioniert
 

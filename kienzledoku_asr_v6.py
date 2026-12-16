@@ -755,7 +755,8 @@ async def transcribe_vad_block(args, url, pcm, job, physical_start):
     enabled = settings.get('vad_enabled', False)
     multilingual = settings.get('multilingual', False)
     # Snapshot before the asynchronous work: toggles apply to the next block.
-    spans = await asyncio.to_thread(speech_spans, pcm, enabled, multilingual)
+    pause_ms = settings.get('multilingual_pause_ms' if multilingual else 'vad_pause_ms')
+    spans = await asyncio.to_thread(speech_spans, pcm, enabled, multilingual, pause_ms)
     combined = {'words': [], 'segments': [], 'text': '', 'processing_seconds': 0.0,
                 'decoder': 'silero-v6+whisper' if enabled else 'whisper'}
     texts = []
@@ -781,6 +782,8 @@ async def transcribe_vad_block(args, url, pcm, job, physical_start):
         if isinstance(result.get('processing_seconds'), (float, int)):
             combined['processing_seconds'] += result['processing_seconds']
     combined['text'] = ' '.join(texts).strip()
+    if multilingual and not combined.get('multilingual_unsupported'):
+        combined['multilingual'] = True
     return combined
 
 
@@ -850,6 +853,7 @@ async def asr_worker(args, audio, queue, block_results, stats):
                 start=job['core_start'],
                 end=job['core_end'],
                 text=text or '',
+                multilingual=result.get('multilingual', False),
             )
             if result.get('multilingual_unsupported'):
                 emit_for(args, 'multilingual_unsupported', block_id=job['id'])

@@ -26,6 +26,9 @@ function New-WizardServerConfig($InputConfig,$Previous,$Hardware,[string]$State,
     $cfg.RemoteLlmTokenFile=Join-Path $State 'remote-llm.token'
     $cfg.CommanderTokenFile=Join-Path $State 'installer-commander.token'
     $cfg.EnabledFields=@($ui.fields);$cfg.QualityModels=$ui.quality_models;$cfg.PromptText=[string]$ui.prompt
+    if($ui.PSObject.Properties['multilingual_prompt'] -and $ui.multilingual_prompt -and !$ui.remote_llm_url -and $ui.server_role -notin @('asr','diar')){
+        $cfg.MultilingualPromptText=[string]$ui.multilingual_prompt
+    }
     $cfg.AdminRetryId=[guid]::NewGuid().ToString('N')
     $assigned=$null -ne $ui.PSObject.Properties['gpu_uuids']
     if($assigned){

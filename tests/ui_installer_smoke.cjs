@@ -10,6 +10,8 @@ const uiPath = path.join(root, 'installer', 'ui.html');
 const bootstrapPath = path.join(__dirname, 'fixtures', 'installer_bootstrap.json');
 const artifactDirectory = '/private/tmp/kienzledoku-installer-ui-140';
 const bootstrap = JSON.parse(fs.readFileSync(bootstrapPath, 'utf8'));
+bootstrap.default_multilingual_prompt = bootstrap.default_prompt + '\n\nMehrsprachig auf Deutsch dokumentieren.';
+bootstrap.defaults.multilingual_prompt = bootstrap.default_multilingual_prompt;
 bootstrap.defaults.hf_token = 'hf_synthetic_installer_prefill';
 let phase = 'HTTP fixture startup';
 const connectURL = 'kienzledoku://record?kontextId=${kontextId}&fhirBasisUrl=${fhirBasisUrl}&oAuthToken=${oAuthToken}';
@@ -192,6 +194,11 @@ async function mainScenario(browser, origin, fixture) {
     await ekg.check();
     const before = await page.locator('#field-list input[type="checkbox"]:checked').evaluateAll(elements => elements.map(element => element.value));
     await page.locator('#prompt').fill('Ein absichtlich veränderter Testprompt.');
+    await page.locator('#multilingual_prompt').fill('Zweiter Prompt');
+    await page.locator('#reset-multilingual').click();
+    assert.equal(await page.locator('#multilingual_prompt').inputValue(), bootstrap.default_multilingual_prompt);
+    assert.equal(await page.locator('#prompt').inputValue(), 'Ein absichtlich veränderter Testprompt.');
+    await page.locator('#multilingual_prompt').fill('Eigene Übersetzung');
     await page.getByRole('button', { name: 'Standardprompt wiederherstellen' }).click();
     assert.equal(await page.locator('#prompt').inputValue(), bootstrap.default_prompt);
     const after = await page.locator('#field-list input[type="checkbox"]:checked').evaluateAll(elements => elements.map(element => element.value));
@@ -206,6 +213,7 @@ async function mainScenario(browser, origin, fixture) {
     const validates = fixture.requests.filter(request => request.path === '/api/validate');
     assert.equal(validates.length, 1);
     assert.equal(validates[0].body.fields.includes('ekg'), true);
+    assert.equal(validates[0].body.multilingual_prompt, 'Eigene Übersetzung');
     assert.equal(validates[0].body.commander_token, '');
     assert.equal(validates[0].body.diarization_mode, 'with_asr');
     await page.screenshot({ path: path.join(artifactDirectory, '05-zusammenfassung.png'), fullPage: true });

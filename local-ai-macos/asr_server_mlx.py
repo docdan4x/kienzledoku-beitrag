@@ -189,12 +189,16 @@ def decode_speech(audio, language, chunks):
     return {"text": " ".join(texts), "segments": segments, "language": language}
 
 
-def choose_language(probabilities):
-    """Eine Fremdsprache nur, wenn der Abschnitt insgesamt sicher nicht Deutsch ist."""
+def choose_language(probabilities, duration=0):
+    """Keep the original short-answer rule. Broaden detection on longer speech."""
     foreign = {code: probabilities.get(code, 0.0) for code in MULTILINGUAL_LANGUAGES}
-    if sum(foreign.values()) < MULTILINGUAL_MIN_PROBABILITY:
-        return "de"
-    return max(foreign, key=foreign.get)
+    if sum(foreign.values()) >= MULTILINGUAL_MIN_PROBABILITY:
+        return max(foreign, key=foreign.get)
+    if duration >= 2.0:
+        candidates = {code: p for code, p in probabilities.items() if code != 'de'}
+        if sum(candidates.values()) >= MULTILINGUAL_MIN_PROBABILITY:
+            return max(candidates, key=candidates.get)
+    return 'de'
 
 
 def language_probabilities(audio):
@@ -212,7 +216,7 @@ def transcribe_block(audio, duration, language, vad=None):
     started = time.monotonic()
     multilingual = language == "auto"
     if multilingual:
-        language = choose_language(language_probabilities(audio))
+        language = choose_language(language_probabilities(audio), duration)
     if vad:
         chunks = speech_chunks(audio)
         result = decode_speech(audio, language, chunks)

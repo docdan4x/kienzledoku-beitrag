@@ -39,7 +39,8 @@ def defaults():
         'services': {'asr': 'http://127.0.0.1:8179', 'diarization': 'http://127.0.0.1:8183',
                      'llm': 'http://127.0.0.1:8080'},
         'record': {'diarization': True, 'microphone': '', 'output_mode': 'structured', 'single_code': 'KI',
-                   'vad_enabled': True, 'silence_threshold_dbfs': -50, 'multilingual': False},
+                   'vad_enabled': True, 'silence_threshold_dbfs': -50, 'multilingual': False,
+                   'vad_pause_ms': 2000, 'multilingual_pause_ms': 500},
     }
 
 
@@ -89,7 +90,8 @@ def validate(config):
         raise ValueError('Ungültiges Dokumentationsformat')
     from kienzledoku_vad import AudioControls
     AudioControls.validate(config['record']['vad_enabled'], config['record']['silence_threshold_dbfs'],
-                           config['record']['multilingual'])
+                           config['record']['multilingual'], config['record']['vad_pause_ms'],
+                           config['record']['multilingual_pause_ms'])
     code = config['record']['single_code']
     if not code.strip() or len(code) > 20 or any(ord(c) < 32 for c in code):
         raise ValueError('Kürzel benötigt 1 bis 20 druckbare Zeichen')

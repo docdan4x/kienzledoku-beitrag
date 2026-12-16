@@ -79,10 +79,12 @@ def handler(installer,csrf,uninstaller=None):
             try:
                 if self.headers.get('Transfer-Encoding') or self.headers.get_content_type()!='application/json': raise ValueError('Ungültige Anfrage.')
                 lengths=self.headers.get_all('Content-Length',[])
-                if len(lengths)!=1 or not lengths[0].isdigit() or not 0<int(lengths[0])<=128*1024: raise ValueError('Ungültige Anfragelänge.')
+                # Two independently editable UTF-8 templates can exceed 128 KiB.
+                path=urlsplit(self.path).path
+                limit = 2*1024*1024 if path in ('/api/validate', '/api/install', '/api/mac-memory') else 128*1024
+                if len(lengths)!=1 or not lengths[0].isdigit() or not 0<int(lengths[0])<=limit: raise ValueError('Ungültige Anfragelänge.')
                 body=json.loads(self.rfile.read(int(lengths[0])))
                 if not isinstance(body,dict): raise ValueError('Ungültige Anfrage.')
-                path=urlsplit(self.path).path
                 if path=='/api/mac-memory' and sys.platform != 'win32':
                     # This read-only preview also works with unfinished address and credential fields.
                     self.json(recommendation(body, installer.hw['ram_gib'], CATALOG))
