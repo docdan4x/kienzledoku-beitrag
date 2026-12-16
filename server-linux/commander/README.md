@@ -19,6 +19,10 @@ Sie ist mit kontrollierten lokalen Testdiensten einschließlich WAV-Replay
 getestet. Die Aktivierung auf der RTX 3090 ist ein eigener Integrationsschritt.
 Die Entwicklung verändert keine laufenden Serverdienste.
 
+Der [Universalzugang](../../docs/universal.md) ist unter `/universal/v1`
+zusätzlich aktiv. Er übernimmt die Commander-Authentifizierung und die
+Modellauswahl von Record. Die bisherigen Pfade unter `/v1` bleiben erhalten.
+
 ## Konfigurationsvertrag 1.4.0
 
 `server.auth_enabled` ist standardmäßig `false`. Nur bei `true` muss

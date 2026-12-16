@@ -13,6 +13,7 @@ import threading
 from urllib.parse import parse_qs, urlsplit, urlencode
 
 from kienzledoku_document import multilingual_template
+from . import universal
 from .hardware import HardwareProbe
 from .benchmark_api import dispatch
 from .config import LABELS
@@ -301,6 +302,9 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if url.query and url.path != "/v1/diarize":
                 raise InvalidRequest()
+            if url.path.startswith(universal.PREFIX + "/"):
+                universal.dispatch(self, url.path, post, hop)
+                return
             handled, extension = dispatch(self, url.path, post)
             if handled:
                 self._send(200, extension)

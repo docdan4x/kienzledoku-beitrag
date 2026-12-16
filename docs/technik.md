@@ -78,6 +78,9 @@ Datei, ergänzt der Commander die vorhandene Vorlage um die Übersetzungsanweisu
 Beide Profile erhalten denselben technischen Vertrag für die gewählten
 JSON-Felder. Bei verteiltem Betrieb liefert der LLM-Commander die Prompts.
 
+Der [Universalzugang](universal.md) nutzt dieselbe Modellverwaltung und
+Authentifizierung für freie Textaufträge, Streaming und WAV-Transkription.
+
 ## Wenn etwas nicht funktioniert
 
 - **Kein Fenster beim Patientenaufruf:** T2med-URL und Commander-Erreichbarkeit prüfen. Während eines Serverupdates ist Commander vorübergehend nicht erreichbar. Beim beobachteten Mac-Stand kann dann die Fehlermeldung ausbleiben; nach abgeschlossenem Serverstart erneut aufrufen.

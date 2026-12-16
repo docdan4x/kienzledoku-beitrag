@@ -42,7 +42,7 @@ class InvalidVadOption(ValueError):
     pass
 
 
-def parse_multipart(content_type: str, body: bytes) -> tuple[bytes, str, bool | None]:
+def parse_multipart(content_type: str, body: bytes) -> tuple[bytes, str | None, bool | None]:
     if not content_type.lower().startswith("multipart/form-data"):
         raise ValueError("Content-Type muss multipart/form-data sein")
     raw = (
@@ -80,6 +80,8 @@ def parse_multipart(content_type: str, body: bytes) -> tuple[bytes, str, bool | 
         raise ValueError("Multipart-Feld 'file' fehlt oder ist leer")
     if len(language) > 16:
         raise ValueError("Sprachkennung ist zu lang")
+    if language == "whisper-auto":
+        language = None
     return audio, "auto" if multilingual else language, vad
 
 

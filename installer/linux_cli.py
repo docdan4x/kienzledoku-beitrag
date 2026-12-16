@@ -255,6 +255,7 @@ def server_answers():
     if 'llm' in assignments:
         prompt = prompt_edit(prompt)
         second = prompt_edit(second or multilingual_template(prompt), multilingual=True)
+    print('Der Token schützt auch /universal/v1. Ohne Token können alle erreichbaren Geräte Anfragen stellen.')
     auth=yes('Commander-Zugang mit Token schützen?',previous.get('AuthEnabled',False))
     old_tokens=previous_server_tokens() if auth or remote or remote_diar else {}
     token=token_answer('Commander-Token',old_tokens.get('KIENZLEDOKU_COMMANDER_TOKEN','')) if auth else ''

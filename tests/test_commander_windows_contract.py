@@ -52,6 +52,10 @@ try:
     client = CommanderClient('http://127.0.0.1:%d' % api.server_port)
     offered = client.profiles()
     raw_profiles = client.request('/v1/runtime/profiles')['data']
+    universal_models = client.request('/universal/v1/models')['data']
+    assert {m['id'] for m in universal_models} == {p['id'] for p in offered}
+    assert universal_models[0]['id'] == 'gemma12_q8'
+    assert 'multilingual_prompt' in client.documentation_settings()
     for item in raw_profiles:
         assert item['label'] == LABELS.get(item['id'], profiles[item['id']]['label'])
         assert item['model_label'] == profiles[item['id']]['label']

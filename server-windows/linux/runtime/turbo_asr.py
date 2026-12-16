@@ -66,6 +66,7 @@ def audio_input(content_type,body):
             multilingual = value in (b'1', b'true')
     if multilingual: language = 'auto'
     if not audio or len(language)>16:raise ValueError()
+    if language == "whisper-auto": language = None
     with wave.open(io.BytesIO(audio),'rb') as f:
         if (f.getnchannels(),f.getsampwidth(),f.getframerate(),f.getcomptype())!=(1,2,16000,'NONE'):raise ValueError()
         if f.getnframes()>7200*16000:raise ValueError()

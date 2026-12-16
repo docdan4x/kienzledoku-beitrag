@@ -14,6 +14,7 @@ from urllib.request import Request, ProxyHandler, HTTPRedirectHandler, build_ope
 from kienzledoku_document import parse_documentation_json
 from .errors import BackendFailure, Busy
 from .config import MAC_LLAMA_PROFILES
+from . import universal
 
 MAX_REPLY = 32 * 1024 * 1024
 
@@ -311,6 +312,8 @@ class Runtime:
         self.model = None
 
     def infer(self, job):
+        if job.role == "llm" and job.payload.get("universal"):
+            return universal.infer(self, job)
         if job.role == "asr":
             return self._http(self.settings.asr_url + "/v1/asr/final-block", job.payload["body"],
                 job.payload["content_type"], token=os.environ.get("KIENZLEDOKU_COMMANDER_ASR_TOKEN"))

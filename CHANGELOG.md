@@ -4,6 +4,7 @@
 
 - **Mehrsprachige Gespräche.** Der Globus in der Titelleiste gilt für das aktuelle Record-Fenster. Die Einstellungen bestimmen den Startwert. Die VAD-Pause wird für Deutsch und Mehrsprachig getrennt gespeichert. Ab zwei Sekunden berücksichtigt die Spracherkennung weitere Whisper-Sprachen.
 - **Zwei Dokumentationsprompts.** Der deutsche Standard bleibt wie in 1.9.2. Der Installer bietet eine eigene Vorlage für mehrsprachige Gespräche. Mit älteren Commandern bleibt der deutsche Modus verfügbar.
+- **[Universalzugang](docs/universal.md).** Commander bietet unter `/universal/v1` freie Textanfragen, Streaming, Modellauswahl und WAV-Transkription. Der Zugang ist aktiv und übernimmt den bestehenden Tokenschutz. Ohne Tokenschutz können alle Geräte mit Netzwerkzugriff auf Commander den Zugang verwenden.
 
 ## 1.9.2 — Linux, Windows und macOS, 07.12.2026
 

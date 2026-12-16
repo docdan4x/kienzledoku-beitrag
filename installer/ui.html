@@ -220,7 +220,7 @@
               <label><input type="radio" name="network" value="lan"> Im Praxisnetz (LAN)</label>
             </div>
             <label class="field"><span>Serveradresse</span><input type="text" id="listen_host" autocomplete="off" spellcheck="false"><small>Für das Praxisnetz normalerweise 0.0.0.0.</small></label>
-            <div class="switch-line"><div><strong>Zugriff mit Token schützen</strong><small>Für „Nur auf diesem Mac“ optional, im Praxisnetz empfohlen.</small></div><label class="check-line"><input type="checkbox" id="auth_enabled"><span>Aktiv</span></label></div>
+            <div class="switch-line"><div><strong>Zugriff mit Token schützen</strong><small>Gilt auch für den aktiven Universalzugang unter /universal/v1. Ohne Token können alle erreichbaren Geräte Anfragen stellen.</small></div><label class="check-line"><input type="checkbox" id="auth_enabled"><span>Aktiv</span></label></div>
             <div id="server-token-area" class="hidden">
               <label class="field"><span>Server-Token</span><input type="password" id="server_token" autocomplete="new-password" spellcheck="false"></label>
               <button type="button" class="button" id="generate-token">Sicheren Token erzeugen</button>
