@@ -71,6 +71,9 @@ verwendet Commander für den Gesamttext und erneute Zusammenfassungen den
 mehrsprachigen Prompt. Die Voreinstellung verlangt eine deutsche Dokumentation.
 Das Ausschalten des Globus stellt neue Audioabschnitte wieder auf Deutsch.
 
+- Mehrsprachige Entwürfe nur von jemandem prüfen lassen, der die Sprache des
+  Patienten versteht. Nur so lässt sich die Übersetzung mit dem Wortlaut im
+  Transkript vergleichen.
 - Übersetzte Angaben besonders genau prüfen, vor allem Dosierungen, Verneinungen
   und Zeitangaben. Das Transkript zeigt den Wortlaut in der Originalsprache.
 - Dosierungen mit Einheit aussprechen lassen oder auf Deutsch mit Einheit wiederholen.
