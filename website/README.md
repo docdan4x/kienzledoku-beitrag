@@ -4,7 +4,7 @@ Diese Quellen aktualisieren die Startseite von [kienzledoku.de](https://kienzled
 Die vollständige bestehende Website mit Benchmark-Rohdaten bleibt die Basis.
 `build.py` übernimmt sie, ergänzt nur die Startseiten-Dateien und prüft, dass
 Grafikkartentabellen, Filter, Benchmarkseiten und gemeinsame Skripte unverändert bleiben.
-Auf der Grafikkartenseite wird nur der veraltete Hinweis auf Version 1.3.1 ersetzt.
+Auf der Grafikkartenseite wird ausschließlich der Hinweis zur Modellwahl und zu den verfügbaren Installationspaketen aktualisiert.
 
 ```bash
 python3 website/build.py --baseline /pfad/zum/bisherigen/dist --output /pfad/zum/neuen/dist
@@ -23,7 +23,7 @@ für diese Verwendung bereitgestellt; sie werden ohne Bildbearbeitung übernomme
 
 ## Downloadstand
 
-Die Downloadkarten für Version 1.9.2 verweisen direkt auf den Windows-Installer, das Linux-Archiv und beide macOS-DMGs. Die Mac-Anleitung erklärt die Auswahl zwischen dem Universal-Client und dem Paket mit lokalem Commander.
+Die Downloadkarten verweisen auf das [gemeinsame Release v2.1.6](https://github.com/thomaskien/kienzledoku/releases/tag/v2.1.6). Windows 2.1.6 ist als EXE und ZIP verfügbar. Linux 2.1.5 und beide macOS-Pakete 2.1.5 behalten ihre eigenen Versionsnummern. Die Hinweise zur Datenpflege erklären die Update-Reihenfolge und die optionale Beschränkung der iPad-Verwaltung.
 
 `bootstrap/install_linux.sh` wird als `/install_linux.sh` veröffentlicht. Es liest
 öffentliche stabile Releases, wählt das neueste Linux-Paket nach Versionsnummer,

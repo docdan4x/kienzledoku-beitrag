@@ -7,7 +7,10 @@
 .intro-copy{width:100%}
 .intro-copy p{color:#526171}.intro-copy p:last-child{margin-bottom:0}.intro-copy .lead{font-size:18px;max-width:none}
 .download-area{grid-column:1/-1}.download-heading{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:8px 0 18px}.download-heading h2{font-size:22px;margin:0}.download-heading a{font-size:14px}
-.download-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.download-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px}.download-card h3{font-size:22px}.download-card p{color:var(--muted);font-size:14px}.download-actions{display:flex;align-items:center;gap:18px;flex-wrap:wrap}.download-actions>a:last-child{font-size:14px}
+.download-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.download-card{display:flex;flex-direction:column;min-width:0;background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px}.download-card h3{font-size:22px}.download-card p{color:var(--muted);font-size:14px}.download-actions{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;margin-top:auto;font-size:14px}
+.download-actions .button{font-size:14px;padding:10px 14px;text-align:center}
+.download-card p:last-child{margin:14px 0 0}
+.update-note{max-width:90ch;background:var(--warm);border-left:3px solid #b7670f;border-radius:4px 10px 10px 4px;padding:14px 18px;font-size:15px;margin-bottom:0}
 .download-status{font-size:14px;color:#526171;margin:16px 0 0;max-width:940px}.linux-command{font-size:14px}.linux-command pre{overflow-x:auto;background:#f4f6f8;border-radius:8px;padding:16px;line-height:1.65;max-width:100%;font-size:13px}.linux-command p{color:#526171;max-width:900px;margin-bottom:10px}
 .home-page .video-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.home-page .video-copy{padding:20px 22px}.home-page .video-card h3{font-size:21px}.home-page .video-index{letter-spacing:.05em}
 .home-section{padding:42px 0;border-top:1px solid var(--line)}.home-section p{color:#526171}.home-hardware{display:grid;grid-template-columns:1.15fr 1fr;gap:48px}.hardware-links{display:grid;gap:16px;align-content:start}.resource-card{display:block;background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px;text-decoration:none;color:var(--text)}.resource-card:hover{border-color:#d4a2a5}.resource-card .eyebrow{display:block;font-size:11px;margin-bottom:8px}.resource-card h3{font-size:21px}.resource-card p{font-size:14px;margin:0}
@@ -19,6 +22,7 @@
 .token-help,.macos-help,.linux-command{margin-top:22px;padding:22px;background:#fff;border:1px solid var(--line);border-radius:14px;scroll-margin-top:24px}.token-help summary,.macos-help summary,.linux-command summary{cursor:pointer;font-size:21px;line-height:1.35}.token-help h3,.macos-help h3,.linux-command h3{display:inline;font-size:inherit;margin:0}.token-help p,.token-help li,.macos-help p{font-size:14px;color:#526171}.token-help ol{padding-left:22px;margin:12px 0 16px}.token-help li+li{margin-top:7px}.token-help .text-link{font-size:14px;font-weight:650}
 
 .macos-help p:last-child{margin-bottom:0}
+#macos-installation,#linux-befehle{scroll-margin-top:6rem}
 
 .release-notes {
   margin-top: 24px;

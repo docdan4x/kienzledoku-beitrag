@@ -33,13 +33,21 @@ def main():
     shutil.copy2(repo/'bootstrap/install_linux.sh', output/'install_linux.sh')
     gpu = (baseline/'grafikkarten.html').read_text()
     old_notice = '<h3>Aktuelle Version und Modellwahl</h3><p><strong>Kienzledoku 1.3.1 setzt noch eine Grafikkarte mit 24 GB Grafikspeicher voraus.</strong> Die Übersicht enthält auch Karten für den neueren seriellen Betrieb ab 8 GB sowie passend konfigurierte, parallel geladene Modelle ab 16 GB.</p>'
-    new_notice = '<h3>Modellwahl und Installationsstand</h3><p>Die Anforderungen richten sich nach Modell und Betriebsart: serieller Modellwechsel ab <strong>8 GB Grafikspeicher</strong> oder bei passender Modellauswahl parallel geladene Modelle ab 16 GB. Die gemeinsamen Installer werden nach Freigabe auf GitHub bereitgestellt. <a href="https://github.com/thomaskien/kienzledoku/blob/main/docs/installation.md">Aktuelle Installationshinweise ↗</a></p>'
-    if gpu.count(old_notice) == 1 and new_notice not in gpu:
-        (output/'grafikkarten.html').write_text(gpu.replace(old_notice, new_notice))
-    else:
-        assert old_notice not in gpu and gpu.count(new_notice) == 1, 'GPU baseline notice changed; review before replacing.'
+    prior_notice = '<h3>Modellwahl und Installationsstand</h3><p>Die Anforderungen richten sich nach Modell und Betriebsart: serieller Modellwechsel ab <strong>8 GB Grafikspeicher</strong> oder bei passender Modellauswahl parallel geladene Modelle ab 16 GB. Die gemeinsamen Installer werden nach Freigabe auf GitHub bereitgestellt. <a href="https://github.com/thomaskien/kienzledoku/blob/main/docs/installation.md">Aktuelle Installationshinweise ↗</a></p>'
+    new_notice = (
+        '<h3>Modellwahl und Installationsstand</h3><p>Auf unterstützten NVIDIA-Karten mit '
+        '<strong>4 GiB Grafikspeicher</strong> kommen kleine Modelle im streng seriellen Betrieb infrage. '
+        'Ab 16 GB können bei passender Modellauswahl mehrere Modelle gleichzeitig geladen bleiben. '
+        '<a href="/#download">Installationspakete für Windows, macOS und Linux</a> · '
+        '<a href="https://github.com/thomaskien/kienzledoku/blob/main/docs/installation.md#modelle-und-verbindungen">Hinweise zur Modellwahl ↗</a></p>'
+    )
+    notices = [notice for notice in (old_notice, prior_notice, new_notice) if notice in gpu]
+    assert len(notices) == 1 and gpu.count(notices[0]) == 1, 'GPU baseline notice changed; review before replacing.'
+    if notices[0] != new_notice:
+        (output/'grafikkarten.html').write_text(gpu.replace(notices[0], new_notice))
     css_hash = digest(output/'assets/homepage.css')[:12]
     html = (output/'index.html').read_text().replace('/assets/homepage.css"', '/assets/homepage.css?v='+css_hash+'"')
+    html = html.replace('/assets/kienzledoku-record.jpg"', '/assets/kienzledoku-record.jpg?v='+digest(output/'assets/kienzledoku-record.jpg')[:12]+'"')
     html = html.replace('/assets/ki-ablauf.svg"', '/assets/ki-ablauf.svg?v='+digest(output/'assets/ki-ablauf.svg')[:12]+'"')
     (output/'index.html').write_text(html)
     after = {str(p.relative_to(output)):digest(p) for p in output.rglob('*') if p.is_file() and p.name != 'SHA256SUMS'}
