@@ -36,7 +36,7 @@ def model_request(entry,token):
     if not huggingface and not (entry.get('path')=='whisper/large-v3.pt' and url==whisper_url
                                 and len(sha)==64 and all(c in '0123456789abcdef' for c in sha)):
         raise ValueError('Unerwartete Modellquelle.')
-    headers={'User-Agent':'kienzledoku-installer/1.9.2'}
+    headers={'User-Agent':'kienzledoku-installer/2.1.5'}
     if huggingface and token:headers['Authorization']='Bearer '+token
     return urllib.request.Request(url,headers=headers)
 
@@ -71,6 +71,8 @@ def download(entry,target,token):
         if os.path.exists(name): os.unlink(name)
 
 def main():
+    sys.dont_write_bytecode = True
+    os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
     parser=argparse.ArgumentParser();parser.add_argument('--source',type=Path,required=True)
     for name in ('config','hf-token-file','token-file','remote-token-file','remote-diar-token-file'): parser.add_argument('--'+name,type=Path,required=True)
     args=parser.parse_args()
@@ -122,13 +124,13 @@ def main():
         engine.configure(cfg,hw)
         if remote: engine.write(existing,existing.read_text()+'KIENZLEDOKU_REMOTE_LLM_TOKEN='+remote+'\n',0o600)
         if remote_diar: engine.write(existing,existing.read_text()+'KIENZLEDOKU_REMOTE_DIAR_TOKEN='+remote_diar+'\n',0o600)
-        runtime=engine.CONFIG/'installer.json';settings=json.loads(runtime.read_text());settings['host']=cfg['NativeBind']
+        runtime=engine.CONFIG/'installer.json';settings=json.loads(runtime.read_text());settings['host']=cfg['NativeBind'];settings['port']=cfg.get('CommanderPort',8185)
         engine.write(runtime,json.dumps(settings,indent=2)+'\n')
         subprocess.run(['systemctl','enable',*engine.selected_units(cfg)],check=True)
         from systemd_start import start_unit
         start_unit(engine.UNITS[0],restart=True)
         subprocess.run([sys.executable,str(target/'control.py'),'start'],check=True)
-        subprocess.run(['/usr/bin/python3', str(args.source/'linux/install_bench.py'), 'install', 'server'], check=True)
+        if 'CommanderPort' not in cfg: subprocess.run(['/usr/bin/python3', str(args.source/'linux/install_bench.py'), 'install', 'server'], check=True)
         remove_models(engine.BASE/'models',engine.catalog(cfg),cfg['Models'],remove)
         print('Commander installiert. Status: systemctl status kienzledoku-commander',flush=True)
 if __name__=='__main__': main()

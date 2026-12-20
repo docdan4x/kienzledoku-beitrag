@@ -36,6 +36,7 @@ class Job:
     model_changes: list = field(default_factory=list)
     backend_metrics: dict = field(default_factory=dict)
     audio_fits: bool | None = None
+    stream: object = field(default=None, repr=False)
 
 
 class Commander(BenchmarkMixin):
@@ -164,7 +165,7 @@ class Commander(BenchmarkMixin):
                 break
             del self._remembered[min(done)[1]]
 
-    def submit(self, role, payload, quality=None, request_id=None, benchmark_session=None):
+    def submit(self, role, payload, quality=None, request_id=None, benchmark_session=None, *, stream=None):
         if benchmark_session is None and role == 'llm' and quality is not None and not self.settings.remote_llm_url:
             if quality not in self.settings.allowed and not getattr(self.settings, 'accepts_model_option', lambda q: False)(quality):
                 raise InvalidRequest()
@@ -216,6 +217,7 @@ class Commander(BenchmarkMixin):
                 job.benchmark_mode = benchmark['mode']
                 job.benchmark_session = benchmark['id']
                 job.benchmark_model = benchmark['model_id'] if role == 'llm' else None
+            job.stream = stream
             job.payload_size = size
             self._remembered[request_id] = job
             self._pending.append(job)
@@ -279,6 +281,7 @@ class Commander(BenchmarkMixin):
     def _complete(self, job, value=None, error=None):
         job.completed_at = time.monotonic()
         job.failure_code = getattr(error, 'code', 'backend_failure') if error else None
+        job.stream = None
         job.payload = {}  # Completed cache retains result, never raw audio/transcript inputs.
         if job.benchmark_session and isinstance(value, dict):
             value['benchmark'] = self._benchmark_job_view(job)
@@ -290,7 +293,8 @@ class Commander(BenchmarkMixin):
 
     def _failed(self, job, error):
         fallback = self.settings.fallback(job.quality) if job.role == "llm" and not self.settings.remote_llm_url and not job.benchmark_session else None
-        if isinstance(error, BackendFailure) and fallback and fallback not in job.attempted:
+        if (isinstance(error, BackendFailure) and fallback and fallback not in job.attempted
+                and not (job.stream and job.stream.started)):
             job.attempted.append(job.quality)
             job.quality = fallback
             job.audio_fits = None
@@ -337,8 +341,14 @@ class Commander(BenchmarkMixin):
                 self._failed(job, error if isinstance(error, CommanderError) else BackendFailure())
             self._condition.notify_all()
 
+    def _waiting(self):
+        # Record gets the next free slot / model change. Never interrupt running work.
+        primary = [j for j in self._pending if not j.payload.get("universal")]
+        return primary or list(self._pending)
+
     def _dispatch(self):
         dispatched = False
+        primary_waiting = any(not j.payload.get("universal") for j in self._pending)
         for job in list(self._pending):
             if time.monotonic() - job.submitted_at > self.settings.queue_timeout:
                 self._pending.remove(job)
@@ -347,6 +357,8 @@ class Commander(BenchmarkMixin):
             if job.future.cancelled():
                 self._pending.remove(job)
                 self._complete(job, error=CommanderError())
+                continue
+            if primary_waiting and job.payload.get("universal"):
                 continue
             if self._available(job):
                 if job.role in ('asr', 'llm'):
@@ -513,7 +525,10 @@ class Commander(BenchmarkMixin):
                         break
                 elif not draining_memory:
                     self._dispatch()
-                    if self._planned and self._planned[1] is not None and self._planned[1].future.done():
+                    if (self._planned and self._planned[1] is not None and
+                            (self._planned[1].future.done() or
+                             (self._planned[1].payload.get("universal")
+                              and any(not j.payload.get("universal") for j in self._pending)))):
                         self._planned = None
                         self._blocked.clear()
                     if self._planned:
@@ -534,7 +549,7 @@ class Commander(BenchmarkMixin):
                                 # own model and receive the proper fallback/error.
                                 self._start_change({**self._baseline(), "llm": None})
                             else:
-                                for job in self._pending:
+                                for job in self._waiting():
                                     if self._start_change(self._desired(job), job):
                                         break
                                 else:

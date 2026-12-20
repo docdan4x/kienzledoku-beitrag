@@ -13,7 +13,7 @@ if [ "$#" -eq 0 ]; then
 fi
 [ "$#" -eq 1 ] || exit 2
 case "$1" in
-    kienzledoku://record*) runner=connect ;;
+    kienzledoku://*) runner=connect ;;
     kienzledoku-record://record*|t2demo:*|T2demo:*|whisperdoku:*|Whisperdoku:*) runner=direct ;;
     *) echo 'Ungültiger Record-Aufruf' >&2; exit 2 ;;
 esac
@@ -22,7 +22,11 @@ set --
 shopt -s lastpipe
 if [ "$runner" = connect ]; then
     export KIENZLEDOKU_PYTHON="$PYTHON3"
-    printf '%s' "$deep_link" | exec "$DATA_DIR/kienzleconnect" --deep-link-stdin >>"$LOG_PATH" 2>&1
+    connect=/usr/local/bin/kienzleconnect
+    if [ ! -e "$connect" ] && [ ! -L "$connect" ]; then
+        connect="$DATA_DIR/kienzleconnect"
+    fi
+    printf '%s' "$deep_link" | exec "$connect" --deep-link-stdin >>"$LOG_PATH" 2>&1
 else
     printf '%s' "$deep_link" | exec "$PYTHON3" "$DATA_DIR/kienzledoku.py" --deep-link-stdin >>"$LOG_PATH" 2>&1
 fi

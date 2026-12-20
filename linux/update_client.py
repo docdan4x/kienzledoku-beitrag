@@ -75,6 +75,12 @@ def install(data,config,command,runner=subprocess.run,closed=require_closed):
             if (work/'previous').exists():(work/'previous').rename(data)
             shutil.rmtree(work)
             raise
+        tid=os.environ.get('KIENZLEDOKU_SUITE_TX','')
+        if tid and os.environ.get('KIENZLEDOKU_SUITE')=='1':
+            import re
+            if re.fullmatch('kd[0-9a-f]{24}',tid):
+                work.rename(data.parent/('.kienzledoku-suite-'+tid))
+                return
         # An unsuccessful cleanup must propagate, keeping the new checked client
         # active rather than rolling back to a partially deleted backup.
         for folder in [*previous,work]:shutil.rmtree(folder)

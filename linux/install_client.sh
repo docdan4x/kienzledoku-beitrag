@@ -292,7 +292,10 @@ fi
 mkdir -p "$DATA_DIR/assets" "$DATA_HOME/icons/hicolor/scalable/apps"
 cp "$SCRIPT_DIR"/assets/* "$DATA_DIR/assets/"
 cp "$SCRIPT_DIR/assets/kienzledoku-record.svg" "$DATA_HOME/icons/hicolor/scalable/apps/kienzledoku-record.svg"
-if [ "$PRODUCTION_BUILD" = 1 ] || { [ -x "$SCRIPT_DIR/kienzleconnect" ] && file "$SCRIPT_DIR/kienzleconnect" | grep -q ELF; }; then
+if [ "${KIENZLEDOKU_SUITE:-0}" = 1 ]; then
+    test -x /usr/local/bin/kienzleconnect
+    ln -s /usr/local/bin/kienzleconnect "$DATA_DIR/kienzleconnect"
+elif [ "$PRODUCTION_BUILD" = 1 ] || { [ -x "$SCRIPT_DIR/kienzleconnect" ] && file "$SCRIPT_DIR/kienzleconnect" | grep -q ELF; }; then
     cp "$SCRIPT_DIR/kienzleconnect" "$DATA_DIR/kienzleconnect"
 else
     command -v go >/dev/null || { echo 'Go >=1.20 fehlt: sudo apt install golang-go' >&2; exit 1; }
@@ -375,7 +378,9 @@ escaped = (launcher.replace("\\", "\\\\")
                    .replace('"', '\\"')
                    .replace("`", "\\`")
                    .replace("$", "\\$"))
-mime_types = "x-scheme-handler/kienzledoku;x-scheme-handler/kienzledoku-record;"
+mime_types = "x-scheme-handler/kienzledoku-record;"
+if os.environ.get("KIENZLEDOKU_SUITE") != "1":
+    mime_types += "x-scheme-handler/kienzledoku;"
 if register_legacy == "1":
     mime_types += "x-scheme-handler/t2demo;x-scheme-handler/whisperdoku;"
 with open(template_path, "r", encoding="utf-8") as handle:
@@ -391,9 +396,11 @@ desktop-file-validate "$DESKTOP_PATH"
 if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database "$APPLICATIONS_DIR"
 fi
-xdg-mime default kienzledoku.desktop x-scheme-handler/kienzledoku
+if [ "${KIENZLEDOKU_SUITE:-0}" != 1 ]; then
+    xdg-mime default kienzledoku.desktop x-scheme-handler/kienzledoku
+fi
 xdg-mime default kienzledoku.desktop x-scheme-handler/kienzledoku-record
-if [ "$(xdg-mime query default x-scheme-handler/kienzledoku)" != "kienzledoku.desktop" ]; then
+if [ "${KIENZLEDOKU_SUITE:-0}" != 1 ] && [ "$(xdg-mime query default x-scheme-handler/kienzledoku)" != "kienzledoku.desktop" ]; then
     echo "FEHLER: kienzledoku:// konnte nicht als URL-Handler registriert werden." >&2
     exit 1
 fi
@@ -404,7 +411,9 @@ fi
 
 "$PYTHON3" "$DATA_DIR/kienzledoku_vad.py"
 "$PYTHON3" "$DATA_DIR/kienzledoku.py" --self-test
-sudo /usr/bin/python3 "$SCRIPT_DIR/linux/install_bench.py" install "client-$(id -u)"
+if [ "${KIENZLEDOKU_SUITE:-0}" != 1 ]; then
+    sudo /usr/bin/python3 "$SCRIPT_DIR/linux/install_bench.py" install "client-$(id -u)"
+fi
 
 echo "kienzledoku record wurde installiert. Bestehende Einstellungen bleiben erhalten."
 echo "Direkt: kienzledoku-record://record · Connect: kienzledoku://record"

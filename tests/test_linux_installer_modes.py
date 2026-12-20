@@ -55,6 +55,15 @@ class LinuxModeTests(unittest.TestCase):
             with mock.patch.dict(os.environ,{'KIENZLEDOKU_COMMANDER_TOKEN':'synthetic'}):runtime.validate()
         return cfg,runtime,prompts,output.getvalue(),result[1:]
 
+    def test_multilingual_prompt_upgrade(self):
+        old = {'PromptText': 'Mein Standard'}
+        cfg, _, _, _, _ = self.ask_server(previous=old)
+        self.assertEqual(cfg['PromptText'], 'Mein Standard')
+        self.assertIn('Mein Standard', cfg['MultilingualPromptText'])
+        old['MultilingualPromptText'] = 'Eigene Übersetzung'
+        cfg, _, _, _, _ = self.ask_server(previous=old)
+        self.assertEqual(cfg['MultilingualPromptText'], 'Eigene Übersetzung')
+
     def test_remote_diar_and_turbo_survive_native_wizard(self):
         cfg,runtime,_,_,_=self.ask_server(responses={
             'Anderer Commander für Sprechertrennung':'http://192.0.2.3:8185',

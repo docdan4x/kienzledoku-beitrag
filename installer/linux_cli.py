@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Text installer for Ubuntu 24.04/26.04: client, local Commander, or both."""
+"""KienzleDoku Linux suite for Ubuntu 24.04 and 26.04 x86_64."""
 import argparse
+import hashlib
 import getpass
 import json
 import os
 from pathlib import Path
-import platform
+import platform  # noqa: F401 - exposed to the Linux platform checks
 import shlex
 import subprocess
 import sys
@@ -14,12 +15,13 @@ import tempfile
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 import kienzledoku_config as client_config
-from kienzledoku_document import DOCUMENT_LABELS
+from kienzledoku_document import DOCUMENT_LABELS, multilingual_template
 from kienzledoku_product_key import production_build
 from installer.linux_uninstall import Uninstaller
-from kienzledoku_linux_runtime import ubuntu_version
+from kienzledoku_linux_runtime import ubuntu_version as ubuntu_version
 sys.path.insert(0, str(ROOT/'server-windows/linux'))
 from model_cleanup import cleanup_prompt
+from installer import linux_terminal as ui
 from native_gpu import gpu_inventory, local_role, native_catalog, primary_gpu
 
 VERSION=(ROOT/'linux/VERSION').read_text().strip()
@@ -67,7 +69,7 @@ def previous_server_tokens():
 def token_answer(label,existing='',optional=False):
     if existing:print('Vorhandener '+label+' erkannt (Wert bleibt verborgen).')
     hint='Enter = übernehmen' if existing else 'leer = optional' if optional else 'leer = automatisch erzeugen'
-    value=getpass.getpass(label+' (unsichtbar; '+hint+('; - = entfernen' if optional and existing else '')+'): ')
+    value=secret_input(label+' (unsichtbar; '+hint+('; - = entfernen' if optional and existing else '')+'): ')
     if value=='-' and optional:return ''
     return value or existing
 
@@ -91,7 +93,9 @@ def gpu_choices(cfg, previous):
         else:
             index = str(cards[default]['index']) if default in cards else ''
             while True:
-                answer = ask('GPU-Index für '+GPU_ROLES[role], index)
+                answer = (pick("Grafikkarte für "+GPU_ROLES[role],
+                               {i:f"GPU {i} · {cards[u]['name']}" for i,u in by_index.items()},index)
+                          if ui.interactive() else ask('GPU-Index für '+GPU_ROLES[role], index))
                 if answer in by_index:
                     chosen[role] = by_index[answer]
                     break
@@ -127,7 +131,8 @@ def operating_answers(catalog, selected, previous):
             for key in selected:
                 print(key+' — '+catalog[key]['label'])
             while True:
-                model = ask('Parallel vorgehaltenes Modell', saved if saved in selected else '')
+                model = (pick('Parallel vorgehaltenes Modell',{k:catalog[k]['label'] for k in selected},saved)
+                         if ui.interactive() else ask('Parallel vorgehaltenes Modell', saved if saved in selected else ''))
                 if model in selected:
                     return model
                 print('Bitte ein ausgewähltes Modell eingeben.')
@@ -136,25 +141,54 @@ def operating_answers(catalog, selected, previous):
 
 def remote_address(label, previous):
     from urllib.parse import urlsplit
-    value = ask(label + ' (optional; - = entfernen)', previous)
-    if value in ('', '-'):
-        return ''
-    url = urlsplit(value)
-    if (url.scheme not in ('http','https') or not url.hostname or not url.port
-            or url.username or url.password or url.path not in ('','/') or url.query or url.fragment):
-        raise ValueError('Ungültige Commander-Adresse.')
-    return value
+    while True:
+        value = ask(label + ' (optional, - = entfernen)', previous)
+        if value in ('', '-'):
+            return ''
+        try:
+            url = urlsplit(value)
+            if (url.scheme in ('http','https') and url.hostname and url.port
+                    and url.username is None and url.password is None and url.path in ('','/')
+                    and not url.query and not url.fragment and not any(c.isspace() for c in value)):
+                return value
+        except ValueError:
+            pass
+        print('Bitte eine Commander-Adresse mit Port wie http://10.1.1.3:8185 eingeben.')
 
 
 def ask(label,default=''):
-    value=input(label+(' ['+str(default)+']' if default!='' else '')+': ').strip()
-    return value or str(default)
+    if ui.interactive():
+        choices = None
+        if label.startswith("Serverdienste:"):
+            choices = dict(full="Alle Dienste", asr="Whisper", llm="LLM", llm_diar="LLM und pyannote", diar="pyannote")
+        elif label.startswith("Sprechertrennung:"):
+            choices = DIARIZATION_MODES
+        elif label.startswith("Modellbetrieb:"):
+            choices = dict(seriell="Seriell", parallel="Parallel")
+        elif label.startswith("Whisper-Modell:"):
+            choices = {"large-v3":"Whisper Large v3", "turbo-int8":"Whisper Large v3 Turbo"}
+        elif label.startswith("Prompt:"):
+            choices = {"übernehmen":"Übernehmen","bearbeiten":"Im Editor bearbeiten","standard":"Standard wiederherstellen"}
+        if choices:
+            return pick(label,choices,default)
+    value = ui.ask(label,default)
+    if value == '0' and not label.startswith('GPU-Index'):
+        raise ui.Cancel()
+    return value
+
+
+def pick(label,choices,default=''):
+    selected = list(choices).index(default)+1 if default in choices else None
+    return ui.choose(label,choices,selected)
+
 
 def yes(label,default=False):
-    while True:
-        v=ask(label+' (j/n)','j' if default else 'n').lower()
-        if v in ('j','ja','y','yes'): return True
-        if v in ('n','nein','no'): return False
+    return ui.yes(label,default)
+
+
+def secret_input(label):
+    return ui.read(label,secret=True) if ui.interactive() else getpass.getpass(label)
+
 
 def private_write(path,value):
     path.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
@@ -162,12 +196,22 @@ def private_write(path,value):
     with os.fdopen(fd,'w') as f: f.write(value)
     os.chmod(path,0o600)
 
-def prompt_edit(value):
+def migrate_prompt(previous):
+    default = (ROOT/'prompt_documentation.txt').read_text(encoding='utf-8')
+    if not previous or hashlib.sha256(previous.replace('\r\n','\n').encode()).hexdigest() == '09d490f880398b780ad3bc25c77cd201f7c87a379646e43ce71ad01eb47d306b':
+        return default
+    return previous
+
+
+def prompt_edit(value, multilingual=False):
     while True:
-        print('\nCommander-Prompt:\n'+value)
+        print('\n' + ('Mehrsprachige Gespräche' if multilingual else 'Commander-Prompt') + '\n' + value)
         action=ask('Prompt: übernehmen / bearbeiten / standard','übernehmen').lower()
         if action in ('übernehmen','uebernehmen'): return value
-        if action=='standard': value=(ROOT/'prompt_documentation.txt').read_text();continue
+        if action=='standard':
+            default = (ROOT/'prompt_documentation.txt').read_text()
+            value = multilingual_template(default) if multilingual else default
+            continue
         if action=='bearbeiten':
             with tempfile.TemporaryDirectory(prefix='kienzledoku-prompt-') as temp:
                 p=Path(temp)/'prompt.txt';private_write(p,value)
@@ -176,17 +220,20 @@ def prompt_edit(value):
                 if changed.strip() and len(changed)<200000: value=changed
                 else: print('Der Prompt darf nicht leer oder größer als 200000 Zeichen sein.')
 
-def server_answers():
-    previous=previous_server_settings()
+def server_answers(previous=None):
+    if previous is None: previous=previous_server_settings()
     catalog=native_catalog(ROOT/'server-windows')
     reference=json.loads((ROOT/'server-windows/linux/vram-reference.json').read_text())
     print('\nLokaler Server: NVIDIA Turing (GTX 16 / RTX 20) oder neuer, ab 4 GB VRAM.')
-    role=ask('Serverdienste: full / asr / llm / llm_diar / diar',previous.get('ServerRole','full'))
-    if role not in ('full','asr','llm','llm_diar','diar'): raise ValueError('Ungültige Serverrolle.')
+    while True:
+        role=ask('Serverdienste: full / asr / llm / llm_diar / diar',previous.get('ServerRole','full'))
+        if role in ('full','asr','llm','llm_diar','diar'): break
+        print('Ungültige Serverrolle.')
     print('Commander-Adressen beispielsweise http://10.0.83.140:8185')
     remote=remote_address('Anderer Commander für LLM', previous.get('RemoteLlmUrl',''))
     remote_diar=remote_address('Anderer Commander für Sprechertrennung', previous.get('RemoteDiarUrl',''))
     location = dict(ServerRole=role, RemoteLlmUrl=remote, RemoteDiarUrl=remote_diar)
+    ui.section('Commander · Grafik und Modelle', 'Wählen Sie für jeden lokalen Dienst die passende GPU und die gewünschten Modelle.')
     cards, assignments = gpu_choices(location, previous)
     device = primary_gpu({'GpuUuids':assignments})
     gpu_index = cards[device]['index'] if device else 0
@@ -195,11 +242,16 @@ def server_answers():
     selected=[];mapping={}
     if 'llm' in assignments:
         card = cards[assignments['llm']]
-        for key, model in catalog.items():
-            print(f"{key} — {model['label']} ({GRADE_LABELS[model['grade']]}, {model['profile']['context']} Token) · {vram_hint(reference,key,card)}")
+        labels = {key:f"{key} — {model['label']} ({GRADE_LABELS[model['grade']]}, {model['profile']['context']} Token) · {vram_hint(reference,key,card)}" for key,model in catalog.items()}
+        if not ui.interactive():
+            print(*labels.values(),sep='\n')
         selected_default=','.join(k for k in previous.get('Models', []) if k in catalog)
         while True:
-            selected=[k.strip() for k in ask('Zu installierende Modelle, durch Komma getrennt',selected_default).split(',')]
+            if ui.interactive():
+                indices = ','.join(str(list(catalog).index(k)+1) for k in selected_default.split(',') if k)
+                selected = ui.choose('Zu installierende Modelle', labels, indices, multiple=True)
+            else:
+                selected=[k.strip() for k in ask('Zu installierende Modelle, durch Komma getrennt',selected_default).split(',')]
             if selected and len(set(selected))==len(selected) and all(k in catalog for k in selected): break
             print('Bitte eindeutige Modell-IDs aus der Liste wählen.')
         print('\nModelle den Verarbeitungsstufen zuordnen:')
@@ -214,6 +266,9 @@ def server_answers():
             for key in options:print('  '+label+': '+key+' — '+catalog[key]['label'])
             while True:
                 saved=previous.get('QualityModels',{}).get(grade,DEFAULTS[grade])
+                if ui.interactive():
+                    mapping[grade]=pick(label+' · Aktives Modell',{k:catalog[k]['label'] for k in options},saved if saved in options else options[0])
+                    break
                 chosen=ask(label+' — aktives Modell ('+', '.join(options)+')',saved if saved in options else options[0])
                 if chosen in options: mapping[grade]=chosen;break
                 print('Bitte eine der oben für '+label+' angezeigten Modell-IDs wählen.')
@@ -228,8 +283,12 @@ def server_answers():
     if 'asr' in assignments:
         on_demand=yes('Whisper erst bei Bedarf laden?',on_demand)
     old_fields=previous.get('EnabledFields',('anamnese','befund','therapie','prozedere'))
-    fields=[f for f in FIELDS if yes('Feld '+DOCUMENT_LABELS[f]+' verwenden?',f in old_fields)]
-    if not fields: raise ValueError('Mindestens ein Feld auswählen.')
+    ui.section('Commander · Dokumentation', 'Diese Felder werden für die Dokumentation angeboten.')
+    while True:
+        fields=[f for f in FIELDS if yes('Feld '+DOCUMENT_LABELS[f]+' verwenden?',f in old_fields)]
+        if fields: break
+        if not ui.interactive(): raise ValueError('Mindestens ein Feld auswählen.')
+        print('Mindestens ein Feld auswählen.')
     diarization_mode = previous.get('DiarizationMode') or 'serial'
     if 'diar' in assignments:
         print('pyannote Community-1 · '+vram_hint(reference,'pyannote',cards[assignments['diar']]))
@@ -247,7 +306,13 @@ def server_answers():
             asr_model=ask('Whisper-Modell: large-v3 / turbo-int8',previous.get('AsrModel',''))
             if asr_model in ('large-v3','turbo-int8'): break
             print('Bitte large-v3 oder turbo-int8 wählen.')
-    prompt=prompt_edit(previous.get('PromptText') or (ROOT/'prompt_documentation.txt').read_text())
+    prompt = migrate_prompt(previous.get('PromptText'))
+    second = previous.get('MultilingualPromptText')
+    if 'llm' in assignments:
+        prompt = prompt_edit(prompt)
+        second = prompt_edit(second or multilingual_template(prompt), multilingual=True)
+    ui.section('Commander · Zugriff', 'Legen Sie fest, welche Anwendungen den Server nutzen dürfen.')
+    print('Der Token schützt auch /universal/v1. Ohne Token können alle erreichbaren Geräte Anfragen stellen.')
     auth=yes('Commander-Zugang mit Token schützen?',previous.get('AuthEnabled',False))
     old_tokens=previous_server_tokens() if auth or remote or remote_diar else {}
     token=token_answer('Commander-Token',old_tokens.get('KIENZLEDOKU_COMMANDER_TOKEN','')) if auth else ''
@@ -264,8 +329,8 @@ def server_answers():
     if hf:
         print('Vorhandener Hugging-Face-Token erkannt (Wert bleibt verborgen).')
         if yes('Vorhandenen Hugging-Face-Token verwenden?',True): pass
-        else: hf=getpass.getpass('Hugging-Face-Read-Token (unsichtbar): ')
-    else: hf=getpass.getpass('Hugging-Face-Read-Token (Whisper/pyannote, unsichtbar): ')
+        else: hf=secret_input('Hugging-Face-Read-Token (unsichtbar): ')
+    else: hf=secret_input('Hugging-Face-Read-Token (Whisper/pyannote, unsichtbar): ')
     # Cached models or ungated ASR/LLM downloads do not require a token.
 
     memory=os.sysconf('SC_PAGE_SIZE')*os.sysconf('SC_PHYS_PAGES')
@@ -277,7 +342,7 @@ def server_answers():
     if default_model not in mapping.values():default_model=next(iter(mapping.values()),'')
     cfg=dict(Version=VERSION,ServerRole=role,AsrModel=asr_model or 'large-v3',RemoteDiarUrl=remote_diar,Models=selected,DefaultModel=default_model,QualityModels=mapping,
         Profiles={k:dict(Mode='parallel' if k==parallel else 'serial') for k in selected},ParallelModel=parallel,AudioCache=previous.get('AudioCache','ram'),WslRamGiB=budget,
-        ReanalysisUnload=reanalysis,GpuUuids=assignments,GpuIndex=gpu_index,EnabledFields=fields,PromptText=prompt,AuthEnabled=auth,AsrOnDemand=on_demand,DiarizationMode=diarization_mode,RemoteLlmUrl=remote,
+        ReanalysisUnload=reanalysis,GpuUuids=assignments,GpuIndex=gpu_index,EnabledFields=fields,PromptText=prompt,MultilingualPromptText=second,AuthEnabled=auth,AsrOnDemand=on_demand,DiarizationMode=diarization_mode,RemoteLlmUrl=remote,
         VerifyModelFiles=previous.get('VerifyModelFiles',True),ForceModelVerification=False)
     if remove:
         cfg['RemoveModels'] = remove
@@ -306,7 +371,7 @@ def configure_client(local,token):
     cfg['commander']['url']='http://127.0.0.1:8185' if local else ask('Commander-Adresse (z. B. http://10.0.83.140:8185)',cfg['commander']['url'])
     if not local:
         print('Ein leerer Token lässt einen vorhandenen privaten Token unverändert.')
-        token=getpass.getpass('Commander-Token (optional, unsichtbar): ')
+        token=secret_input('Commander-Token (optional, unsichtbar): ')
     client_config.validate(cfg)
     return cfg,token
 
@@ -324,9 +389,9 @@ def self_test():
     print(f'SELF-TEST OK — kienzledoku {VERSION} Linux, ohne Systemänderungen')
 
 def uninstall(choice,remove_models,remove_settings):
-    options=Uninstaller.options(choice,remove_models,remove_settings)
+    Uninstaller.options(choice,remove_models,remove_settings)
     client=choice in ('client','both');server=choice in ('server','both')
-    helper=[sys.executable,str(ROOT/'installer/linux_uninstall.py'),'--components','server']
+    helper=[sys.executable,'-I','-B',str(ROOT/'installer/linux_uninstall.py'),'--components','server']
     if remove_models: helper.append('--remove-models')
     if remove_settings: helper.append('--remove-settings')
     local=Uninstaller()
@@ -361,50 +426,82 @@ def previous_components():
     client = (client_config.config_dir()/'config.toml').is_file() and os.geteuid()!=0
     return 'both' if server and client else 'server' if server or os.geteuid()==0 else 'client'
 
-def main():
-    parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--self-test',action='store_true');parser.add_argument('--plan',action='store_true')
-    parser.add_argument('--components',choices=('client','server','both'));parser.add_argument('--skip-packages',action='store_true')
-    parser.add_argument('--uninstall',action='store_true')
-    args=parser.parse_args()
-    if args.self_test: self_test();return
-    if not args.plan:
-        release=Path('/etc/os-release').read_text() if Path('/etc/os-release').exists() else ''
-        ubuntu_version(release, platform.machine())
-    action='deinstallieren' if args.uninstall else ('installieren' if args.components or args.plan else ask('Aktion: installieren / deinstallieren','installieren').lower())
-    if action not in ('installieren','deinstallieren'): raise ValueError('Ungültige Aktion.')
-    choice=args.components or ask('Komponenten: client / server / both',previous_components())
-    if choice not in ('client','server','both'): raise ValueError('Ungültige Komponentenauswahl.')
-    if args.plan:
-        print(json.dumps(dict(version=VERSION,action=action,components=choice,server='Commander / GPU je Komponente / frei wählbare Modelle',client='Record + Connect / GTK4',changes=False),ensure_ascii=False,indent=2));return
-    if os.geteuid()==0 and choice in ('client','both'):
-        raise ValueError('Den Desktop-Client als angemeldeter Desktop-Benutzer ausführen; root ist nur für den Server vorgesehen.')
-    server=choice in ('server','both');client=choice in ('client','both')
-    if action=='deinstallieren':
-        remove_models=yes('Heruntergeladene Kienzledoku-Modelle ebenfalls entfernen?',False) if server else False
-        remove_settings=yes('Technische Einstellungen und Protokolle ebenfalls entfernen?',False)
-        print('\nZusammenfassung: '+choice+' deinstallieren; Modelle: '+('entfernen' if remove_models else 'behalten')+
-              '; Einstellungen: '+('entfernen' if remove_settings else 'behalten')+'.')
-        if not yes('Auswahl jetzt deinstallieren?',False): return
-        uninstall(choice,remove_models,remove_settings);return
-    cfg=hf=token=remote_token=remote_diar_token=None
-    if server: cfg,hf,token,remote_token,remote_diar_token=server_answers()
-    if client: client_cfg,client_token=configure_client(server,token or '')
-    if not yes('Auswahl jetzt installieren?',True): return
+CENTRAL_CONNECT=Path('/usr/local/bin/kienzleconnect')
+
+
+def connect_roles(source, plan_only):
+    """Plan all four module roles together against the central Connect installation."""
+    binary=CENTRAL_CONNECT
+    if not binary.is_file() or not os.access(binary,os.X_OK):
+        raise ValueError('Zuerst das zentrale KienzleDoku Connect 2.1 einrichten.')
+    if os.geteuid()==0:
+        resolved=binary.resolve(strict=True)
+        for part in (binary,*binary.parents,resolved,*resolved.parents):
+            if part.stat().st_uid or part.stat().st_mode & 0o022:
+                raise ValueError('Der zentrale Connect-Pfad muss administrativ geschützt sein.')
+    with source.open('rb') as f:
+        raw=f.read(131073)
+    if len(raw)>131072: raise ValueError('Rollenplan zu groß.')
+    request=json.loads(raw)
+    if not isinstance(request,dict) or set(request)!={'changes'} or not isinstance(request['changes'],list):
+        raise ValueError('Rollenplan mit einer Liste changes erwartet.')
+    def invoke(verb):
+        result=subprocess.run([binary,verb],input=json.dumps(request,ensure_ascii=False),text=True,
+                              capture_output=True,timeout=30)
+        if result.returncode:
+            raise ValueError('Connect-Rollen konnten nicht übernommen werden. '+result.stderr.strip())
+        return json.loads(result.stdout)
+    plan=invoke('--plan-roles')
+    if plan_only:
+        print(json.dumps(plan,ensure_ascii=False))
+        return
+    if not plan['changes']:
+        print('Die Connect-Rollen sind bereits eingerichtet.')
+        return
+    print('KienzleDoku Connect 2.1 · geplante Änderungen')
+    for item in request['changes']:
+        role='Dienst' if item['role']=='service' else 'Arbeitsplatz'
+        state='aktivieren' if item['enabled'] else 'deaktivieren'
+        print('  '+item['module']+' · '+role+' · '+state)
+        for key in ('mode','url','ca_file','adapter','account','workstation','default_device','default_tablet','devices'):
+            if key in item: print('    '+key+' = '+json.dumps(item[key],ensure_ascii=False))
+    if not yes('Diese Rollen gemeinsam in Connect speichern?',False): return
+    request['revision']=plan['revision']
+    invoke('--apply-roles')
+    print('Connect-Rollen gespeichert. Dienste und Programmdateien bleiben unverändert.')
+
+
+def install_selected(choice,answers,skip_packages,t2med,root,tid,record=None):
+    server=choice in ('server','both')
+    client=choice in ('client','both')
+    cfg,hf,token,remote_token,remote_diar_token=answers or (None,'','','','')
+    if client:
+        client_cfg=client_config.load()
+        client_cfg['connection'].update(mode='connect',target=t2med['target'],ca_file=t2med.get('ca_file',''),allow_insecure_tls=False)
+        client_token=token
+        client_cfg['commander']['enabled']=True
+        if server:
+            client_cfg['commander']['url']='http://127.0.0.1:'+str(cfg.get('CommanderPort',8185))
+        elif record is not None:
+            client_cfg['commander']['url'],client_token=record
+        else:
+            client_cfg['commander']['url']=ask('Commander-Adresse',client_cfg['commander']['url'])
+            client_token=secret_input('Commander-Token (leer behält bisherigen Wert): ')
+        client_config.validate(client_cfg)
     if server:
         with tempfile.TemporaryDirectory(prefix='kienzledoku-install-') as temp:
             td=Path(temp);private_write(td/'config.json',json.dumps(cfg));private_write(td/'hf.token',hf)
             private_write(td/'commander.token',token);private_write(td/'remote.token',remote_token);private_write(td/'remote-diar.token',remote_diar_token)
             privilege=[] if os.geteuid()==0 else ['sudo']
-            subprocess.run([*privilege,sys.executable,str(ROOT/'installer/linux_server.py'),'--source',str(ROOT),'--config',str(td/'config.json'),'--hf-token-file',str(td/'hf.token'),'--token-file',str(td/'commander.token'),'--remote-token-file',str(td/'remote.token'),'--remote-diar-token-file',str(td/'remote-diar.token')],check=True)
+            subprocess.run([*privilege,sys.executable,'-I','-B',str(root/'installer/linux_server.py'),'--source',str(root),'--config',str(td/'config.json'),'--hf-token-file',str(td/'hf.token'),'--token-file',str(td/'commander.token'),'--remote-token-file',str(td/'remote.token'),'--remote-diar-token-file',str(td/'remote-diar.token')],check=True)
             # Generated tokens are read through sudo, never passed on the command line.
             if cfg['AuthEnabled'] and not token:
                 client_token=subprocess.check_output([*privilege,sys.executable,'-c',"from pathlib import Path;print(Path('/etc/kienzledoku-server/token.env').read_text().splitlines()[0].split('=',1)[1])"],text=True).strip()
         private_write(client_config.config_dir()/'huggingface.token',hf)
     if client:
-        cmd=['bash',str(ROOT/'linux/install_client.sh'),'--non-interactive']
-        if args.skip_packages: cmd.append('--skip-packages')
-        subprocess.run(cmd,check=True)
+        cmd=['bash',str(root/'linux/install_client.sh'),'--non-interactive']
+        if skip_packages: cmd.append('--skip-packages')
+        subprocess.run(cmd,check=True,env=dict(os.environ,KIENZLEDOKU_SUITE='1',KIENZLEDOKU_SUITE_TX=tid,PYTHONDONTWRITEBYTECODE='1'))
         client_config.save(client_cfg)
         if client_token: client_config.store_commander_token(client_token)
         elif server: (client_config.config_dir()/'commander.token').unlink(missing_ok=True)
@@ -417,15 +514,55 @@ def main():
         print('Bezeichnung: kienzledoku record. Vollständige Adresse kopieren:\n')
         print(scheme+'://record?kontextId=${kontextId}&fhirBasisUrl=${fhirBasisUrl}&oAuthToken=${oAuthToken}')
         print('\nAusführliche Anleitung: '+DOCS)
-    private_write(client_config.config_dir()/'installer.json',json.dumps({'components':choice}))
+    if client: private_write(client_config.config_dir()/'installer.json',json.dumps({'components':choice}))
     print(f'\nkienzledoku {VERSION} installiert.')
+
+
+def main():
+    from installer import linux_suite
+    from installer.linux_plan import INTENTS
+    parser=argparse.ArgumentParser(description='KienzleDoku 2.1.5 • Linux-Komplettpaket für Ubuntu x86_64')
+    parser.add_argument('--self-test',action='store_true',help='Integrität und Modulkatalog prüfen')
+    parser.add_argument('--plan',action='store_true',help='Auswahl ohne Systemänderungen prüfen')
+    parser.add_argument('--components',choices=('client','server','both'),help='Voreinstellungen für Record und Commander')
+    parser.add_argument('--modules',help='Arbeitsplatzmodule, mit Komma getrennt')
+    parser.add_argument('--services',help='Serverdienste, mit Komma getrennt')
+    parser.add_argument('--tools',choices=('bench',))
+    parser.add_argument('--suite',type=Path,metavar='DATEI',help='Modulauswahl und Einstellungen als JSON')
+    parser.add_argument('--action',choices=INTENTS)
+    parser.add_argument('--list-modules',action='store_true')
+    parser.add_argument('--status',action='store_true')
+    parser.add_argument('--rollback',metavar='VORGANG',help='Connect, Desktop-Zuordnung und Fachmodule zurücknehmen')
+    parser.add_argument('--skip-packages',action='store_true')
+    parser.add_argument('--uninstall',action='store_true')
+    parser.add_argument('--system-step',action='store_true',help=argparse.SUPPRESS)
+    parser.add_argument('--connect-roles',type=Path,metavar='JSON',help='Connect-Rollen separat verwalten')
+    args=parser.parse_args()
+    if args.uninstall and args.action and args.action!='remove':
+        parser.error('Widersprüchliche Aktionen.')
+    if args.system_step:
+        from installer.linux_system import main as admin
+        admin();return
+    if args.connect_roles:
+        if any(v for k,v in vars(args).items() if k not in ('connect_roles','plan')):
+            parser.error('--connect-roles kann nur mit --plan kombiniert werden.')
+        connect_roles(args.connect_roles,args.plan);return
+    if args.self_test:
+        if (ROOT/'files.json').exists():
+            linux_suite.verify(ROOT)
+            linux_suite.validate_packages(ROOT)
+            print('SHA-256 und 7 Linux-Modulpakete geprüft.')
+        self_test();return
+    linux_suite.run(args,sys.modules[__name__])
+
+
 if __name__=='__main__':
     try: main()
-    except ValueError as exc:
-        print('Vorgang nicht abgeschlossen: '+str(exc),file=sys.stderr);sys.exit(1)
-    except subprocess.CalledProcessError:
-        print('Vorgang nicht abgeschlossen: Ein Installations- oder Systemdienstschritt ist fehlgeschlagen.',file=sys.stderr);sys.exit(1)
-    except OSError:
-        print('Vorgang nicht abgeschlossen: Dateien, Pfade und Berechtigungen prüfen.',file=sys.stderr);sys.exit(1)
+    except (ui.Cancel,ui.Back):
+        print('\nVorgang abgebrochen.');sys.exit(130 if '--system-step' in sys.argv else 0)
+    except (ValueError,OSError) as exc:
+        print('Vorgang nicht abgeschlossen • '+str(exc),file=sys.stderr);sys.exit(1)
     except (KeyboardInterrupt,EOFError):
-        print('\nVorgang abgebrochen.',file=sys.stderr);sys.exit(130)
+        print('Abgebrochen.',file=sys.stderr);sys.exit(130)
+    except (subprocess.SubprocessError,KeyError,TypeError):
+        print('Vorgang nicht abgeschlossen. Installationsschritt, Eingaben oder Systemdienst prüfen.',file=sys.stderr);sys.exit(1)

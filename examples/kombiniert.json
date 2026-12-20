@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "server": {"ocr":{"publicUrl":"https://10.1.1.3:8443"},
+             "befundwand":{"publicUrl":"https://10.1.1.3:8445","bindAddress":"10.1.1.3","allowedNetworks":"10.1.1.0/24"}},
+  "workstation":{"ocr":{},"befundwand":{}}
+}

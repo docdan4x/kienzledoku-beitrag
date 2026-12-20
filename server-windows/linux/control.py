@@ -25,7 +25,8 @@ def execute(action):
             raise ValueError('GPU-Architektur geändert. Installer zur Reparatur erneut ausführen.')
         start_unit(UNITS[0])
         token=(CONFIG/'token.env').read_text().splitlines()[0].split('=',1)[1]
-        request=urllib.request.Request('http://127.0.0.1:8185/v1/runtime/status',headers={'Authorization':'Bearer '+token})
+        port=int(cfg.get('CommanderPort',8185))
+        request=urllib.request.Request(f'http://127.0.0.1:{port}/v1/runtime/status',headers={'Authorization':'Bearer '+token})
         opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
         deadline=time.monotonic()+600
         while time.monotonic()<deadline:

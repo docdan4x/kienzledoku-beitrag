@@ -27,7 +27,8 @@ def install_file(source, target, checksum=None):
 
 
 def register(action, owner, source, prefix=PREFIX):
-    if not re.fullmatch(r'server|client-[0-9]+', owner):
+    selected = [owner] if isinstance(owner, str) else owner
+    if not selected or any(not re.fullmatch(r'server|client-[0-9]+', key) for key in selected):
         raise ValueError('Unbekannte KienzleBench-Komponente.')
     library = prefix/'lib'
     folder = library/'kienzledoku-bench'
@@ -46,11 +47,12 @@ def register(action, owner, source, prefix=PREFIX):
         if (command.is_symlink() and os.readlink(command) != str(launcher)
                 or command.exists() and not command.is_symlink()):
             raise ValueError(f'Fremder Befehl unter {command}.')
-        marker = owners/owner
+        markers = [owners/key for key in selected]
         if action == 'remove':
-            if not marker.exists():
+            if not any(marker.is_file() for marker in markers):
                 return
-            marker.unlink()
+            for marker in markers:
+                marker.unlink(missing_ok=True)
             if not any(owners.iterdir()):
                 if command.is_symlink():
                     command.unlink()
@@ -70,7 +72,8 @@ def register(action, owner, source, prefix=PREFIX):
         command.parent.mkdir(parents=True, exist_ok=True)
         if not command.is_symlink():
             command.symlink_to(launcher)
-        marker.touch()
+        for marker in markers:
+            marker.touch()
     finally:
         os.close(lock)
 
@@ -78,6 +81,6 @@ def register(action, owner, source, prefix=PREFIX):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=('install', 'remove'))
-    parser.add_argument('owner')
+    parser.add_argument('owner', nargs='+')
     args = parser.parse_args()
     register(args.action, args.owner, Path(__file__).resolve().parents[1])

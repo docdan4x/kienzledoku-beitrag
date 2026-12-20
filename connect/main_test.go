@@ -21,7 +21,7 @@ func TestRequestAndResponsePreserved(t *testing.T) {
 	for _, keys := range [][]string{nil, {""}, {"old"}, {"old", "other"}} {
 		t.Run(strings.Join(keys, "-"), func(t *testing.T) {
 			calls := 0
-			handler := proxyHandler(target, "session-token", "127.0.0.1:9999", transportFunc(func(r *http.Request) (*http.Response, error) {
+			handler := proxyHandler(recordProxy, target, "session-token", "127.0.0.1:9999", transportFunc(func(r *http.Request) (*http.Response, error) {
 				calls++
 				if r.URL.String() != "https://t2med.local:16567/aps/fhir/api/r4/Patient?identifier=a%7Cb&x=1&x=2" {
 					t.Fatal(r.URL)
@@ -72,7 +72,7 @@ func TestAuthenticationAndPaths(t *testing.T) {
 		{"/Patient", "127.0.0.1:9", "valid", "", "CONNECT", ""},
 		{"/Patient", "127.0.0.1:9", "valid", "", "POST", "Authorization"},
 	} {
-		handler := proxyHandler(target, "valid", "127.0.0.1:9", transportFunc(func(r *http.Request) (*http.Response, error) { t.Fatal("must not reach upstream"); return nil, nil }))
+		handler := proxyHandler(recordProxy, target, "valid", "127.0.0.1:9", transportFunc(func(r *http.Request) (*http.Response, error) { t.Fatal("must not reach upstream"); return nil, nil }))
 		request := httptest.NewRequest(test.method, "http://127.0.0.1:9"+test.path, nil)
 		request.URL.Scheme = ""
 		request.URL.Host = ""
@@ -90,7 +90,7 @@ func TestAuthenticationAndPaths(t *testing.T) {
 func TestRootPostAndTransportFailureNeverRetried(t *testing.T) {
 	target, _ := targetURL("https://t2med.local/aps/fhir/api/r4/")
 	calls := 0
-	handler := proxyHandler(target, "token", "127.0.0.1:9", transportFunc(func(r *http.Request) (*http.Response, error) {
+	handler := proxyHandler(recordProxy, target, "token", "127.0.0.1:9", transportFunc(func(r *http.Request) (*http.Response, error) {
 		calls++
 		if r.URL.Path != "/aps/fhir/api/r4" {
 			t.Fatal(r.URL.Path)
@@ -135,7 +135,7 @@ func TestTransportDiagnosticsAreReadWriteAwareAndContainNoPrivateDetails(t *test
 		for _, method := range []string{"GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"} {
 			t.Run(item.reason+"/"+method, func(t *testing.T) {
 				calls := 0
-				handler := proxyHandler(target, "token", "127.0.0.1:9", transportFunc(func(r *http.Request) (*http.Response, error) {
+				handler := proxyHandler(recordProxy, target, "token", "127.0.0.1:9", transportFunc(func(r *http.Request) (*http.Response, error) {
 					calls++
 					return nil, item.err
 				}))

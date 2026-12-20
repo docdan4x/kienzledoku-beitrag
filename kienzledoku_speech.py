@@ -210,6 +210,9 @@ class SpeechRecognitionManager(object):
         self.active_fields = DEFAULT_DOCUMENT_FIELDS
         self.active_prompt = ''
         self.prompt_template = ''
+        self.multilingual_prompt = ''
+        self.multilingual_transcript = False
+        self.multilingual_unsupported = False
         try:
             if self.config_path.endswith('.toml'):
                 self.record_options = record_config.load(self.config_path)['record']
@@ -225,7 +228,8 @@ class SpeechRecognitionManager(object):
                 name: definition["default"]
                 for name, definition in SERVICE_DEFINITIONS.items()
             }
-        self.audio_controls = AudioControls(self.record_options['vad_enabled'], self.record_options['silence_threshold_dbfs'])
+        self.audio_controls = AudioControls(self.record_options['vad_enabled'], self.record_options['silence_threshold_dbfs'],
+            False, self.record_options['vad_pause_ms'], self.record_options['multilingual_pause_ms'])
         self.asr_url = self.service_urls["asr"]
         self.diarization_url = self.service_urls["diarization"]
         self.llm_url = self.service_urls["llm"]
@@ -246,17 +250,31 @@ class SpeechRecognitionManager(object):
         self.health_thread = None
         self.last_service_check = 0.0
 
-    def set_audio_controls(self, enabled, threshold):
-        AudioControls.validate(enabled, threshold)
+    def set_multilingual(self, enabled):
+        """One window only. The settings dialog owns the new-window default."""
         with self.lock:
-            # Read latest technical configuration only for saving; other live
-            # session objects retain their own controls snapshot.
+            if type(enabled) is not bool or (enabled and not self.multilingual_prompt):
+                raise ValueError('Mehrsprachig erfordert einen aktuellen Commander.')
+            if self.status == STATUS_PROCESSING:
+                raise ValueError('Die Dokumentation läuft bereits.')
+            self.audio_controls.set_multilingual(enabled)
+            return self.audio_controls.snapshot()
+
+    def set_audio_controls(self, enabled, threshold, vad_pause_ms=None, multilingual_pause_ms=None):
+        with self.lock:
+            old = self.audio_controls.snapshot()
+            normal = old['vad_pause_ms'] if vad_pause_ms is None else vad_pause_ms
+            multi = old['multilingual_pause_ms'] if multilingual_pause_ms is None else multilingual_pause_ms
+            AudioControls.validate(enabled, threshold, old['multilingual'], normal, multi)
             path = self.config_path if self.config_path.endswith('.toml') else os.path.splitext(self.config_path)[0] + '.toml'
             config = record_config.load(path)
-            config['record']['vad_enabled'] = enabled
-            config['record']['silence_threshold_dbfs'] = threshold
+            # Do not overwrite another window's preferred pause or the startup mode.
+            for key, value in dict(vad_enabled=enabled, silence_threshold_dbfs=threshold,
+                                   vad_pause_ms=normal, multilingual_pause_ms=multi).items():
+                if old[key] != value:
+                    config['record'][key] = value
             record_config.save(config, path)
-            self.audio_controls.update(enabled, threshold)
+            self.audio_controls.update(enabled, threshold, old['multilingual'], normal, multi)
             return self.audio_controls.snapshot()
 
     def load_documentation_settings(self):
@@ -265,7 +283,11 @@ class SpeechRecognitionManager(object):
         settings = self.commander.documentation_settings()
         with self.lock:
             self.active_fields = tuple(settings['fields'])
+            first_load = not self.active_prompt
             self.active_prompt = settings['prompt']
+            self.multilingual_prompt = settings.get('multilingual_prompt', '')
+            if first_load or not self.multilingual_prompt:
+                self.audio_controls.set_multilingual(bool(self.multilingual_prompt and self.record_options['multilingual']))
             self.prompt_template = settings['prompt_template']
 
     def snapshot(self):
@@ -278,11 +300,15 @@ class SpeechRecognitionManager(object):
                 if str(item.get("index")) == self.selected_device:
                     device_label = item.get("name") or device_label
                     break
+            controls = self.audio_controls.snapshot()
+            use_multi = controls['multilingual'] or self.multilingual_transcript
             return {
                 "status": self.status,
                 "audio_rms": self.audio_rms,
                 "audio_dbfs": round(dbfs(self.audio_rms), 1),
-                **self.audio_controls.snapshot(),
+                **controls,
+                "multilingual_supported": bool(self.multilingual_prompt),
+                "multilingual_transcript": self.multilingual_transcript,
                 "audio_base_transcript": self.run_base_transcript,
                 "audio_base_diarized": self.run_base_diarized,
                 "message": self.message,
@@ -306,7 +332,7 @@ class SpeechRecognitionManager(object):
                 "requested_quality_label": profile_label(self.requested_quality, self.quality_profiles) if self.requested_quality else '',
                 "used_quality_label": profile_label(self.used_quality, self.quality_profiles) if self.used_quality else '',
                 "active_fields": list(self.active_fields),
-                "active_prompt": self.active_prompt,
+                "active_prompt": self.multilingual_prompt if use_multi else self.active_prompt,
                 "gpu_temperatures": [dict(v) for v in self.gpu_temperatures],
                 "services": {
                     name: dict(details) for name, details in self.services.items()
@@ -396,6 +422,7 @@ class SpeechRecognitionManager(object):
                 raise RuntimeError("Kienzledoku-LLM-Prompt fehlt")
 
             self.live_blocks = {}
+            self.multilingual_unsupported = False
             self.run_base_transcript = self.live_transcript.strip()
             self.run_base_diarized = self.diarized_text.strip() or self.run_base_transcript
             self.section_number += 1
@@ -501,6 +528,8 @@ class SpeechRecognitionManager(object):
             with self.lock:
                 self.live_transcript = append_text(base_transcript, new_transcript)
                 self.diarized_text = append_text(base_diarized, new_transcript)
+            if self.multilingual_unsupported:
+                raise ValueError('Mehrsprachig wird vom ASR-Server nicht unterstützt. Transkript vor einer erneuten Zusammenfassung prüfen.')
             if payload.get('metrics', {}).get('failed'):
                 raise ValueError('Ein Audioblock konnte nicht verarbeitet werden. Der bisher erkannte Text bleibt erhalten; keine automatische Dokumentation.')
             use_diarization = (self.record_options['diarization'] and
@@ -582,6 +611,9 @@ class SpeechRecognitionManager(object):
                 self.audio_rms = int(event.get('rms') or 0)
             elif event_type == 'asr_error':
                 self.message = 'Ein Audioblock konnte nicht verarbeitet werden. Aufnahme kann gestoppt werden; bereits erkannter Text bleibt erhalten.'
+            elif event_type == 'multilingual_unsupported':
+                self.multilingual_unsupported = True
+                self.message = '„Mehrsprachig“ wirkt noch nicht: Der KI-Server kennt die Funktion nicht und schreibt weiter nur Deutsch mit. Bitte den Server aktualisieren.'
             elif event_type == 'recording_limit':
                 self.status = STATUS_PROCESSING
                 self.commander_notice = 'Zwei Stunden erreicht. Dieser Aufnahmeabschnitt wird abgeschlossen; danach kann die Aufnahme fortgesetzt werden.'
@@ -589,6 +621,9 @@ class SpeechRecognitionManager(object):
             elif event_type == "final_block":
                 block_id = int(event.get("block_id") or 0)
                 self.live_blocks[block_id] = str(event.get("text") or "").strip()
+                if self.live_blocks[block_id] and event.get("multilingual"):
+                    # A continuation may contain both German and multilingual blocks.
+                    self.multilingual_transcript = True
                 current_text = " ".join(
                     self.live_blocks[key]
                     for key in sorted(self.live_blocks)
@@ -669,9 +704,15 @@ class SpeechRecognitionManager(object):
                 if self.status == STATUS_RECORDING:
                     raise ValueError('Die Aufnahme läuft noch. Zuerst die Aufnahme beenden.')
                 quality = self.selected_quality
+                use_multi = self.multilingual_transcript or self.audio_controls.snapshot()['multilingual']
+                options = {}
+                if use_multi:
+                    options['multilingual'] = True
+                if reanalysis and self.quality_profiles[0]['id'].startswith('@'):
+                    options['reanalysis'] = True
             document, metadata = self.commander.extract(
                 text, quality, self.quality_profiles, recording_finalized=True,
-                fields=self.active_fields, **({'reanalysis': True} if reanalysis and self.quality_profiles[0]['id'].startswith('@') else {}))
+                fields=self.active_fields, **options)
             with self.lock:
                 self.commander_notice = metadata['notice']
                 self.requested_quality = metadata['requested_quality']

@@ -12,7 +12,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from installer import linux_cli, linux_uninstall
+from installer import linux_cli, linux_uninstall, linux_suite
 from installer.linux_uninstall import LinuxPaths, Uninstaller
 ROOT = linux_cli.ROOT  # Also exercise an extracted package from an external test directory.
 
@@ -117,6 +117,17 @@ class LinuxInstaller144Tests(unittest.TestCase):
         with patches[0], patches[1], patches[2], patches[3], patches[4], \
                 mock.patch.object(linux_cli, "server_answers", return_value=(cfg, "hf_test", "", "", "")), \
                 mock.patch.object(linux_cli, "yes", return_value=True), \
+                mock.patch.object(linux_suite, "source_catalog", return_value={}), \
+                mock.patch.object(linux_suite.overview, "preflight"), \
+                mock.patch.object(linux_suite.overview, "report", return_value=""), \
+                mock.patch.object(linux_suite.profiles, "save_pending"), \
+                mock.patch.object(linux_suite.profiles, "clear_pending"), \
+                mock.patch.object(linux_suite.profiles, "checkpoint", return_value=mock.Mock(exists=lambda:False)), \
+                mock.patch("installer.linux_wizard.choose", return_value="apply"), \
+                mock.patch("installer.linux_wizard.network_selection",return_value=("10.1.1.2","10.1.1.0/24")), \
+                mock.patch.object(linux_suite, "stage", return_value=ROOT), \
+                mock.patch.object(linux_suite, "check_tools"), \
+                mock.patch.object(linux_suite, "inventory", return_value={}), \
                 mock.patch.object(linux_cli, "private_write"), \
                 mock.patch.object(linux_cli.subprocess, "run", run):
             linux_cli.main()
@@ -124,6 +135,7 @@ class LinuxInstaller144Tests(unittest.TestCase):
                       if str(ROOT / "installer/linux_server.py") in call.args[0])
         self.assertEqual(sys.executable, engine[0])
         self.assertNotIn("sudo", engine)
+        self.assertEqual(["-I","-B"], engine[1:3])
 
     def test_nonroot_server_install_uses_sudo_only_for_engine(self):
         cfg = {"AuthEnabled": False}
@@ -132,12 +144,23 @@ class LinuxInstaller144Tests(unittest.TestCase):
         with patches[0], patches[1], patches[2], patches[3], patches[4], \
                 mock.patch.object(linux_cli, "server_answers", return_value=(cfg, "hf_test", "", "", "")), \
                 mock.patch.object(linux_cli, "yes", return_value=True), \
+                mock.patch.object(linux_suite, "source_catalog", return_value={}), \
+                mock.patch.object(linux_suite.overview, "preflight"), \
+                mock.patch.object(linux_suite.overview, "report", return_value=""), \
+                mock.patch.object(linux_suite.profiles, "save_pending"), \
+                mock.patch.object(linux_suite.profiles, "clear_pending"), \
+                mock.patch.object(linux_suite.profiles, "checkpoint", return_value=mock.Mock(exists=lambda:False)), \
+                mock.patch("installer.linux_wizard.choose", return_value="apply"), \
+                mock.patch("installer.linux_wizard.network_selection",return_value=("10.1.1.2","10.1.1.0/24")), \
+                mock.patch.object(linux_suite, "stage", return_value=ROOT), \
+                mock.patch.object(linux_suite, "check_tools"), \
+                mock.patch.object(linux_suite, "inventory", return_value={}), \
                 mock.patch.object(linux_cli, "private_write"), \
                 mock.patch.object(linux_cli.subprocess, "run", run):
             linux_cli.main()
         engine = next(call.args[0] for call in run.call_args_list
                       if str(ROOT / "installer/linux_server.py") in call.args[0])
-        self.assertEqual(["sudo", sys.executable], engine[:2])
+        self.assertEqual(["sudo", sys.executable, "-I", "-B"], engine[:4])
 
     def test_root_client_and_real_both_are_blocked_before_mutation(self):
         for component in ("client", "both"):

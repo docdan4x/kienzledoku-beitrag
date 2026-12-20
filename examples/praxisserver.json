@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "t2med": {
+    "target": "https://t2med.praxis.invalid:16567/aps/fhir/api/r4",
+    "cdn_port": 16570
+  },
+  "server": {
+    "ocr": {
+      "publicUrl": "https://praxis.invalid:8443",
+      "writeEnabled": true
+    },
+    "befundwand": {
+      "publicUrl": "https://praxis.invalid:8445",
+      "bindAddress": "10.1.1.3",
+      "allowedNetworks": "10.1.1.0/24",
+      "listenPort": 18765
+    },
+    "datenpflege": {
+      "publicUrl": "https://praxis.invalid:8444"
+    },
+    "sumup": {
+      "publicUrl": "https://praxis.invalid:8446",
+      "sumup": {
+        "mode": "mock"
+      },
+      "fhir": {
+        "mode": "mock"
+      },
+      "practice": {
+        "name": "Testpraxis",
+        "street": "Testweg 1",
+        "city": "12345 Testort"
+      }
+    }
+  }
+}

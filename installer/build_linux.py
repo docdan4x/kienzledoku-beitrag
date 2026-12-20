@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Stage Linux installers for verification; publish only the verified stage."""
 import argparse
-from contextlib import nullcontext
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -39,7 +38,7 @@ def stamp_linux_versions(payload):
         path.write_text(source[:start] + VERSION + source[end:], encoding='utf-8')
 
 
-def stage(output, llvm, key_file=None, go='/usr/local/bin/go'):
+def stage(output, modules, connect_dir, key_file):
     from installer.runtime_contract import check
     check(ROOT)
     native=(ROOT/'native/KienzledokuWindowLinux.c').read_text(encoding='utf-8')
@@ -53,12 +52,21 @@ def stage(output, llvm, key_file=None, go='/usr/local/bin/go'):
         copy(path, payload/path.name)
     for name in ('LICENSE', 'assets', 'native/KienzledokuWindowLinux.c', 'linux',
                  'install_linux.sh', 'uninstall_linux.sh', 'build_native_window_linux.sh',
-                 'build_connect.sh', 'start_kienzledoku_asr.sh', 'requirements-asr-client.txt',
+                 'start_kienzledoku_asr.sh', 'requirements-asr-client.txt',
                  'prompt_documentation.txt', 'config.example.toml', 'installer/linux_cli.py',
                  'installer/linux_server.py', 'installer/linux_uninstall.py', 'installer/models.json',
                  'server-windows/linux', 'server-windows/models.json', 'server-windows/audio-files.json', 'server-windows/audio-turbo-files.json',
-                 'server-windows/VERSION', 'connect'):
+                 'server-windows/VERSION', 'examples', 'docs/connect-2.0.md', 'docs/connect-datenpflege.md', 'docs/universal.md'):
+
         copy(ROOT/name, payload/name)
+    for item in (ROOT/'installer').glob('linux_*.py'):
+        if item.name not in ('linux_connect_build.py','linux_catalog.py','linux_validate.py'):
+            copy(item, payload/'installer'/item.name)
+    for extra in ('kienzledoku-record.icns','kienzledoku-record.ico'):
+        (payload/'assets'/extra).unlink(missing_ok=True)
+    copy(ROOT/'connect/ui/connect.svg',payload/'assets/kienzledoku-connect.svg')
+    copy(ROOT/'connect/ui/go-qrcode-LICENSE.txt',payload/'licenses/go-qrcode.txt')
+    copy(ROOT/'linux/go-toml-LICENSE.txt',payload/'licenses/go-toml.txt')
     from installer.bench_bundle import include
     include('linux',payload)
     copy(ROOT/'linux/VERSION', payload/'server-windows/VERSION')
@@ -66,27 +74,21 @@ def stage(output, llvm, key_file=None, go='/usr/local/bin/go'):
     copy(ROOT/'LICENSE', payload/'server-windows/LICENSE')
     stamp_linux_versions(payload)
     (payload/'installer/__init__.py').touch()
-    context = ProductKeyBuild(key_file, ROOT) if key_file else nullcontext(None)
-    with context as product:
-        env = dict(os.environ, CGO_ENABLED='0', GOOS='linux', GOARCH='amd64',
-                   GOCACHE=str(product.path/'go-cache') if product else '/private/tmp/kienzledoku-build-cache/go-cache')
-        args = [go, 'build', '-trimpath', '-ldflags=-s -w']
-        if product:
-            args += ['-overlay', product.overlay]
-        args += ['-o', payload/'kienzleconnect', '.']
-        if product:
-            product.run(args, cwd=ROOT/'connect', env=env)
-            product.run([llvm/'clang-23', '--target=x86_64-linux-gnu', '-fPIC', '-O2',
-                         '-fvisibility=hidden', '-c', product.c_source, '-o', product.path/'product.o'])
-            product.run([llvm/'ld.lld', '-shared', '--strip-all', '-soname', 'libkienzledoku_product.so',
-                         '-o', payload/'libkienzledoku_product.so', product.path/'product.o'])
-            (payload/'release.json').write_text(json.dumps({'manufacturer_key':'production'}))
-            product.check_tree(payload)
-            names = subprocess.check_output(['git','ls-files','-co','--exclude-standard','-z'],cwd=ROOT).decode().split('\0')
-            for name in names:
-                if name and (ROOT/name).is_file(): product.check_file(ROOT/name)
-        else:
-            subprocess.run(list(map(str, args)), cwd=ROOT/'connect', env=env, check=True)
+    for name in ('kienzleconnect','libkienzledoku_product.so'):
+        copy(connect_dir/name,payload/name)
+    (payload/'release.json').write_text(json.dumps({'manufacturer_key':'production'}))
+    from installer.linux_catalog import freeze, seal
+    freeze(payload,modules)
+    seal(payload)
+    with ProductKeyBuild(key_file, ROOT) as product:
+        product.check_tree(payload)
+        for file in (payload/'modules').glob('*.tar.gz'):
+            with tarfile.open(file) as compressed:
+                for member in compressed:
+                    if member.isfile():
+                        temp=product.path/'scan'
+                        temp.write_bytes(compressed.extractfile(member).read())
+                        product.check_file(temp)
     for path in payload.rglob('*.py'):
         compile(path.read_bytes(),str(path),'exec')
     subprocess.run(['bash',str(payload/'install_linux.sh'),'--self-test'],check=True,
@@ -140,9 +142,17 @@ def publish(stage_manifest, validation, output):
 if __name__=='__main__':
     parser=argparse.ArgumentParser();sub=parser.add_subparsers(dest='command',required=True)
     create=sub.add_parser('stage');create.add_argument('--output',type=Path,required=True)
-    create.add_argument('--llvm',type=Path,required=True);create.add_argument('--product-key-file',type=Path)
+    create.add_argument('--modules',type=Path,required=True)
+    create.add_argument('--connect-dir',type=Path,required=True)
+    create.add_argument('--product-key-file',type=Path,required=True)
+    test=sub.add_parser('test-package')
+    test.add_argument('--manifest',type=Path,required=True)
+    test.add_argument('--output',type=Path,required=True)
     release=sub.add_parser('publish');release.add_argument('--manifest',type=Path,required=True)
     release.add_argument('--validation',type=Path,required=True);release.add_argument('--output',type=Path,default=ROOT/'dist/linux')
     args=parser.parse_args()
-    if args.command=='stage':stage(args.output,args.llvm,args.product_key_file)
+    if args.command=='stage':stage(args.output,args.modules,args.connect_dir,args.product_key_file)
+    elif args.command=='test-package':
+        from installer.linux_validate import local_package
+        local_package(args.manifest,args.output)
     else:publish(args.manifest,args.validation,args.output)

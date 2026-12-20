@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "intent": "install",
+  "t2med": {
+    "target": "https://t2med.praxis.invalid:16567/aps/fhir/api/r4",
+    "cdn_port": 16570
+  },
+  "workstation": {
+    "sms": {},
+    "sumup": {
+      "url": "https://praxis.invalid:8446"
+    },
+    "datenpflege": {
+      "url": "https://praxis.invalid:8444"
+    }
+  }
+}

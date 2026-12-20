@@ -1,0 +1,162 @@
+--- a/packaging/linux_setup.py
++++ b/packaging/linux_setup.py
+@@ -176,7 +176,46 @@
+     return (json.dumps(data,separators=(',',':'))+'\n').encode()
+ 
+ 
+-def network_change(bind,port):
++NO_IP_RESTRICTION = ''
++
++
++def management_access(value):
++    require(isinstance(value, str) and len(value) <= 2048, 'Freigaben der Geräteverwaltung prüfen.')
++    if value == NO_IP_RESTRICTION:
++        return value
++    allowed = tuple(map(ipaddress.IPv4Network, ('10.0.0.0/8','192.168.0.0/16','172.16.0.0/12','100.64.0.0/10','127.0.0.0/8')))
++    ips = [ipaddress.IPv4Network(n.strip(), strict=True) for n in value.split(',')]
++    require(all(any(ip.subnet_of(net) for net in allowed) for ip in ips), 'Nur private IPs und Praxisnetze freigeben.')
++    return ' '.join(dict.fromkeys(map(str, ips)))
++
++
++def restrict_management(data, access):
++    ips = management_access(access)
++    begin = '# KienzleDoku Geräteverwaltung Anfang'
++    end = '# KienzleDoku Geräteverwaltung Ende'
++    text = data.decode()
++    if begin in text or end in text:
++        require(text.count(begin) == text.count(end) == 1 and text.index(begin) < text.index(end),
++                'Markierung für Geräteverwaltung prüfen.')
++        prefix, rest = text.split(begin)
++        body, suffix = rest.split(end)
++        require((not prefix or prefix.endswith('\n')) and (not suffix or suffix.startswith('\n')),
++                'Markierung für Geräteverwaltung prüfen.')
++        require(re.fullmatch(r'\n<FilesMatch "\^\(devices\|pairing\)\[\.\]php\$">\n    Require local\n    Require ip [0-9./ ]+\n</FilesMatch>\n', body),
++                'Manuell geänderte Gerätefreigabe prüfen.')
++        if not ips:
++            return (prefix + suffix.removeprefix('\n')).encode()
++    else:
++        if not ips:
++            return data
++        prefix = text if not text or text.endswith('\n') else text + '\n'
++        suffix = '\n'
++    rules = ('\n<FilesMatch "^(devices|pairing)[.]php$">\n    Require local\n'
++             '    Require ip ' + ips + '\n</FilesMatch>\n')
++    return (prefix + begin + rules + end + suffix).encode()
++
++
++def network_change(bind,port,*,legacy_keys=True):
+     old=installed_address()
+     new=address(urlsplit(old).hostname,port)
+     current=listener()
+@@ -186,7 +225,7 @@
+     text=re.sub(r'(?m)^Listen[ \t]+[0-9.]+:[0-9]+[ \t]*$',f'Listen {bind}:{port}',text)
+     changes={ETC/'apache.conf':text.encode(),
+              ETC/'web-settings':f'{urlsplit(old).hostname}\n{port}\n'.encode()}
+-    if new!=old:
++    if legacy_keys and new!=old:
+         for profile in (ETC/'workstations').glob('*.json'):
+             key=EXPORTS/profile.stem/'datenpflege.key'
+             if key.exists():
+--- a/packaging/module_backend.py
++++ b/packaging/module_backend.py
+@@ -239,7 +239,11 @@
+             guard(metadata(path)[0]==expected,'LEGACY_FILES','Abweichende 1.0-Dateien vor Übernahme klären.')
+     for name in UNITS:
+         p=UNIT_DIR/name
+-        guard(regular(p) and core.SERVICE in p.read_text(),'LEGACY_UNITS','Vorhandene Dienste vor Übernahme prüfen.')
++        # The original systemd timer uses the implicit same-name service.
++        implicit = name == 'kienzledoku-datenpflege-expire.timer' and regular(p) and p.read_text().splitlines() == [
++            '[Unit]', 'Description=Datenpflege-Sitzungen prüfen', '[Timer]', 'OnBootSec=1min',
++            'OnUnitActiveSec=1min', '[Install]', 'WantedBy=timers.target']
++        guard(regular(p) and (core.SERVICE in p.read_text() or implicit),'LEGACY_UNITS' ,'Vorhandene Dienste vor Übernahme prüfen.')
+     guard(regular(core.PRIVATE) and regular(core.APP/'bin/tablet.php'),'LEGACY_INCOMPLETE','Unvollständige Altinstallation.')
+ 
+ 
+@@ -311,10 +315,12 @@
+ 
+ def plan(intent,settings):
+     guard(intent in ('install','configure','update','repair','remove') and type(settings) is dict
+-          and not set(settings)-{'publicUrl','listenAddress','workstations','migrateStandalone'},
++          and not set(settings)-{'publicUrl','listenAddress','workstations','migrateStandalone','allowedNetworks'},
+           'SETTINGS','Absicht und zulässige Einstellungsfelder prüfen.')
+     guard(type(settings.get('migrateStandalone',False)) is bool,'MIGRATION_FIELD','Übernahme als Wahrheitswert angeben.')
+     guard(intent!='remove' or not settings,'REMOVE_OPTIONS','Entfernung benötigt leere Einstellungen.')
++    access=settings.get('allowedNetworks',core.NO_IP_RESTRICTION)
++    core.management_access(access)
+     stations=station_settings(settings.get('workstations',[]))
+     initial=detect()
+     inv=inventory()
+@@ -375,12 +381,19 @@
+         elif migrate:
+             changes.append('migrate.centralConnect')
+         if initial['publicUrl']:
+-            network=core.network_change(bind,urlsplit(url).port)
++            network=core.network_change(bind,urlsplit(url).port,legacy_keys='allowedNetworks' not in settings)
+             if network:
+                 paths.update(network)
+                 changes.append('https.listener')
+                 if initial['publicUrl']!=url:
+                     warnings.append('Serveradresse in Connect und auf den iPads aktualisieren. Alte Clients mit Schlüssel separat prüfen.')
++        if initial['publicUrl'] and 'allowedNetworks' in settings:
++            apache=core.ETC/'apache.conf'
++            before=network.get(apache,apache.read_bytes())
++            after=core.restrict_management(before,access)
++            if before!=after:
++                network[apache]=after
++                changes.append('https.managementAccess')
+         if inv:
+             for dest,src in files.items():
+                 entry=metadata(dest)
+@@ -428,7 +441,7 @@
+                 connect={'mode':'local','role':'service','module':'datenpflege','managedBy':'suite'},
+                 workstationHandoff={'protocol':'datenpflege/1.1','keyRequired':False,'oldOrigin':initial['publicUrl'],'origin':url,'workstations':sorted(set(initial['workstations'])|set(stations))})
+     return public,dict(stations=stations,initial=initial,owned=owned,network=network,skip=skip,paths=paths-{CENTRAL,core.SYSTEM},
+-                       inv=inv,migrate=migrate)
++                       inv=inv,migrate=migrate,access=access)
+ 
+ 
+ def jobs_service(name):
+@@ -518,7 +531,13 @@
+         u=urlsplit(public['publicUrl'])
+         guard(not (ROOT/'kienzleconnect').exists(),'PRIVATE_CONNECT','Falsches Paket für den gemeinsamen Betrieb.')
+         core.run('bash',ROOT/'install_linux.sh','--shared','--listen',public['listenAddress'],
+-                 '--host',u.hostname,'--port',str(u.port))
++                 '--host',u.hostname,'--port',str(u.port),env=dict(os.environ,KD_DP_ACCESS=private['access']))
++        # Also reconcile retained settings after bootstrapping a fresh service.
++        apache=core.ETC/'apache.conf'
++        current=net.get(apache,apache.read_bytes())
++        expected=core.restrict_management(current,private['access'])
++        if expected!=current:
++            net[apache]=expected
+         if net:
+             stop_units()
+     else:
+--- a/install_linux.sh
++++ b/install_linux.sh
+@@ -215,6 +215,18 @@
+ </FilesMatch>
+ EOF
+ fi
++if [[ $SHARED == 1 ]]; then
++    python3 -I -B - "$base/packaging" <<'PYTHON'
++import os,sys
++sys.path.insert(0,sys.argv[1])
++import linux_setup as core
++apache=core.ETC/'apache.conf'
++before=apache.read_bytes()
++after=core.restrict_management(before,os.environ.get('KD_DP_ACCESS',core.NO_IP_RESTRICTION))
++if before!=after:
++    core.replace_existing(apache,after)
++PYTHON
++fi
+ install -d -m 750 /var/log/kienzledoku-datenpflege
+ cat > /etc/systemd/system/kienzledoku-datenpflege-php.service <<EOF
+ [Unit]
+@@ -274,6 +286,7 @@
+ [Unit]
+ Description=Datenpflege-Sitzungen prüfen
+ [Timer]
++Unit=kienzledoku-datenpflege-expire.service
+ OnBootSec=1min
+ OnUnitActiveSec=1min
+ [Install]
