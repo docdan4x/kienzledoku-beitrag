@@ -23,7 +23,7 @@ für diese Verwendung bereitgestellt; sie werden ohne Bildbearbeitung übernomme
 
 ## Downloadstand
 
-Die Downloadkarten verweisen auf das [gemeinsame Release v2.1.6](https://github.com/thomaskien/kienzledoku/releases/tag/v2.1.6). Windows 2.1.6 ist als EXE und ZIP verfügbar. Linux 2.1.5 und beide macOS-Pakete 2.1.5 behalten ihre eigenen Versionsnummern. Die Hinweise zur Datenpflege erklären die Update-Reihenfolge und die optionale Beschränkung der iPad-Verwaltung.
+Die Downloadkarten verweisen auf das [gemeinsame Release v2.1.6](https://github.com/thomaskien/kienzledoku/releases/tag/v2.1.6). Windows 2.1.6 ist als EXE und ZIP verfügbar. Linux 2.1.5 und beide macOS-Pakete 2.1.5 behalten ihre eigenen Versionsnummern. Unter „Was ist neu?“ stellt die Startseite Datenpflege, Befundwand und OCR jeweils kurz vor.
 
 `bootstrap/install_linux.sh` wird als `/install_linux.sh` veröffentlicht. Es liest
 öffentliche stabile Releases, wählt das neueste Linux-Paket nach Versionsnummer,
