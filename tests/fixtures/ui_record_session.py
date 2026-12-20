@@ -20,6 +20,8 @@ class FakeSpeech(SpeechRecognitionManager):
         self.active_fields = DOCUMENT_FIELDS
         self.active_prompt = 'Synthetischer aktiver Prompt. Nur diktierte Informationen.'
         self.prompt_template = self.active_prompt
+        if not os.environ.get('KIENZLEDOKU_TEST_LEGACY_COMMANDER'):
+            self.multilingual_prompt = 'Mehrsprachig auf Deutsch dokumentieren.'
 
     def start_service_check(self, background=False):
         if os.environ.get('KIENZLEDOKU_TEST_COMMANDER_UI') == '1':

@@ -11,6 +11,12 @@ from __future__ import print_function
 import json
 
 
+def multilingual_template(standard):
+    """Seed a separate editable template on first use, including local customizations."""
+    return (standard.rstrip() + "\n\nSchreibe alle Felder auf Deutsch, auch wenn das Gespräch ganz oder "
+            "teilweise in einer anderen Sprache geführt wurde. Übersetze genau und ohne Ergänzungen.")
+
+
 DEFAULT_DOCUMENT_FIELDS = ("anamnese", "befund", "therapie", "prozedere")
 DOCUMENT_FIELDS = ("anamnese", "befund", "ekg", "sonografie", "therapie", "prozedere", "notiz")
 DOCUMENT_LABELS = {

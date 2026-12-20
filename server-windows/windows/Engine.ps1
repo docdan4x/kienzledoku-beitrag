@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('Install','Download','Start','Stop','Status','Verify','Uninstall','Features','Network')]
+    [ValidateSet('Service','Install','Download','Start','Stop','Status','Verify','Uninstall','Features','Network')]
     [string]$Action='Install',
     [Parameter(Mandatory=$true)][string]$ConfigPath,
     [switch]$RemoveModels,
@@ -20,11 +20,15 @@ if ($script:Cfg.TokenFile -and (Test-Path -LiteralPath $script:Cfg.TokenFile)) {
 }
 $script:ProgressPath=Join-Path $script:Cfg.StateDirectory 'progress.json'
 $script:LogPath=Join-Path $script:Cfg.StateDirectory 'installation.log'
+if($Action -eq 'Service'){
+    $script:LogPath=Join-Path $script:Cfg.Base 'Logs\installation.log'
+    $script:ProgressPath=Join-Path $script:Cfg.Base 'Logs\progress.json'
+}
 [IO.Directory]::CreateDirectory($script:Cfg.StateDirectory) | Out-Null
 $script:ModelOptions=Get-ModelOptions $script:Cfg
 $script:Cfg | Add-Member -NotePropertyName VerifyModelFiles -NotePropertyValue $script:ModelOptions.VerifyModelFiles -Force
 $script:Cfg | Add-Member -NotePropertyName CleanupModelStaging -NotePropertyValue $script:ModelOptions.CleanupModelStaging -Force
-$forceModels=$Action -in @('Install','Download') -and $script:ModelOptions.VerifyModelFiles -and $script:Cfg.PSObject.Properties['ForceModelVerification'] -and $script:Cfg.ForceModelVerification
+$forceModels=$Action -in @('Install','Download','Service') -and $script:ModelOptions.VerifyModelFiles -and $script:Cfg.PSObject.Properties['ForceModelVerification'] -and $script:Cfg.ForceModelVerification
 Initialize-ModelVerificationCache (Join-Path $script:Cfg.StateDirectory 'model-verifications.json') -Force:$forceModels
 $script:CurrentCommand='';$script:CurrentPhase='initializing';$script:CurrentPercent=0
 Set-DownloadProgressHandler {param($name,$current,$total)
@@ -144,6 +148,23 @@ function Initialize-WslFeatures {
 function Wsl([string[]]$Arguments,[switch]$Capture) {
     Invoke-Native (Get-WslExecutable) (@('--distribution','kienzledoku-server','--user','root','--exec')+$Arguments) -Capture:$Capture
 }
+function Assert-BefundwandServices {
+    if(8445 -notin @($script:Cfg.ModulePorts)){return}
+    if(!$script:Cfg.PSObject.Properties['BefundwandPrivateApache'] -or !$script:Cfg.BefundwandPrivateApache){return}
+    # systemctl is-active succeeds if ANY of several units is active.
+    $limit=(Get-Date).AddSeconds(120)
+    foreach($unit in 'kienzledoku-befundwand.service','kienzledoku-befundwand-apache.service'){
+        do{
+            try{
+                Wsl @('systemctl','is-active','--quiet',$unit)
+                break
+            }catch{
+                if((Get-Date) -ge $limit){throw "Befundwand ist in WSL nicht bereit. Bitte den Dienst $unit prüfen."}
+                Start-Sleep -Seconds 2
+            }
+        }while($true)
+    }
+}
 function Wsl-Path([string]$WindowsPath) {
     $path=Wsl @('wslpath','-u',$WindowsPath) -Capture
     if (-not $path.StartsWith('/')) { throw 'Windows-Pfad konnte nicht in WSL geöffnet werden.' }
@@ -199,6 +220,9 @@ function Assert-InstallationSpace {
         $requirements+=@{Path=$script:Cfg.InstallDirectory;Bytes=$stageSpace.AdditionalBytes;Reason='Noch benötigte lokale Zwischenkopien'}
         if($archiveFiles.Count){
             $cacheSpace=Get-ModelTargetSpace $script:Cfg.CacheDirectory $archiveFiles -Missing
+            if($Action -eq 'Service' -and !$script:Cfg.KeepDownloads){
+                $cacheSpace=[pscustomobject]@{AdditionalBytes=($archiveFiles|Measure-Object -Property bytes -Maximum).Maximum}
+            }
             $requirements+=@{Path=$script:Cfg.CacheDirectory;Bytes=([long]$cacheSpace.AdditionalBytes+64MB);Reason='Fehlende Modelle im lokalen Archiv'}
         }
     }else{
@@ -279,7 +303,8 @@ function Elevated([string]$Operation) {
 }
 function Ensure-Wsl {
     Progress 'wsl' 'WSL2-Voraussetzungen prüfen und bei Bedarf ergänzen.' 44
-    $code=Elevated 'Features'
+    $code=0
+    if($Action -ne 'Service'){$code=Elevated 'Features'}
     if ($code -eq 3010) { throw [InvalidOperationException]::new('NEUSTART: Windows neu starten und die installierte Verknüpfung Installation fortsetzen öffnen.') }
     $registered=@(Registered-Distros)
     $runningText=''
@@ -294,15 +319,29 @@ function Ensure-Wsl {
     if($old -match '(?im)^\s*localhostForwarding\s*=\s*false\s*(?:#.*)?$'){
         throw 'Die vorhandene .wslconfig deaktiviert localhostForwarding. Für die Windows-Anbindung muss dieser Wert auf true gesetzt werden. Bestehende Einstellungen werden nicht still überschrieben.'
     }
-    $new=Set-WslMemoryText $old $script:Cfg.WslRamGiB
+    if($Action -eq 'Service' -and !$script:Cfg.Commander){
+        $new="[wsl2]`r`nmemory=$($script:Cfg.WslRamGiB)GB`r`n"
+    }else{$new=Set-WslMemoryText $old $script:Cfg.WslRamGiB}
+
+    $mirrored=$Action -eq 'Service' -and ($script:Cfg.ModulePorts.Count -or
+        ($script:Cfg.PSObject.Properties['DirectCommanderAddress'] -and $script:Cfg.DirectCommanderAddress))
+    if($mirrored -and $new -notmatch '(?im)^\s*networkingMode\s*=\s*mirrored'){
+        $new=$new -replace '(?im)^\s*networkingMode\s*=.*$', ''
+        $new=$new -replace '(?im)^\[wsl2\]', "[wsl2]`r`nnetworkingMode=mirrored"
+    }
+    if($mirrored -and $new -notmatch '(?im)^\s*hostAddressLoopback\s*=\s*true'){
+        if($new -notmatch '(?im)^\[experimental\]'){$new+="`r`n[experimental]`r`n"}
+        $new=($new -replace '(?im)^\s*hostAddressLoopback\s*=.*$', '') -replace '(?im)^\[experimental\]', "[experimental]`r`nhostAddressLoopback=true"
+    }
     if ($old -ne $new) {
         if(Test-Path -LiteralPath $path){Copy-Item -LiteralPath $path -Destination ($path+'.kienzledoku-'+(Get-Date -Format 'yyyyMMddHHmmss')+'.bak')}
         [IO.File]::WriteAllText($path,$new,(New-Object Text.UTF8Encoding($false)))
         # No unrelated running instances exist; restart the utility VM to apply memory.
-        Invoke-WslManagement @('--shutdown')
+        if($Action -eq 'Service'){if($running.Count){Invoke-WslManagement @('--terminate','kienzledoku-server')}}else{Invoke-WslManagement @('--shutdown')}
     }
     $names=@(Registered-Distros)
     $distroPath=Join-Path $script:Cfg.InstallDirectory 'wsl'
+    if($Action -eq 'Service'){$distroPath=Join-Path $script:Cfg.Base 'WSL'}
     if ('kienzledoku-server' -notin $names) {
         Progress 'wsl' 'Eigene Ubuntu-24.04-Umgebung herunterladen und prüfen.' 48
         $ubuntu=Read-Json (Join-Path $script:Root 'ubuntu.json')
@@ -400,33 +439,69 @@ function Install-App {
     foreach($pair in @(@('DisplayName','kienzledoku Server Installer'),@('DisplayVersion',$script:InstallerVersion),@('Publisher','kienzledoku'),@('InstallLocation',$script:Cfg.InstallDirectory),@('UninstallString',$uninstall))){Set-ItemProperty -Path $reg -Name $pair[0] -Value $pair[1]}
     foreach($name in @('NoModify','NoRepair')){Set-ItemProperty -Path $reg -Name $name -Type DWord -Value 1}
 }
+. (Join-Path $PSScriptRoot 'CommanderNetwork.ps1')
 function Set-ServerNetwork {
     if(-not(Is-Admin)){throw 'Administratorrechte fehlen. Netzwerkfreigabe im erhöhten Installationsschritt ausführen.'}
     $state=Join-Path $script:Cfg.StateDirectory 'network-owned.json'
-    if(Test-Path -LiteralPath $state){
-        $previous=Read-Json $state
-        $null=Invoke-Native 'netsh.exe' @('interface','portproxy','delete','v4tov4',('listenaddress='+$previous.Address),'listenport=8185') -AllowFailure
-        Remove-Item -LiteralPath $state -Force
+    $previous=if(Test-Path -LiteralPath $state){Read-Json $state}
+    $lan=$script:Cfg.NetworkMode -eq 'lan' -and !$script:Cfg.NetworkRemove
+    $address=''
+    $reuse=$false
+    $repair=$script:Cfg.PSObject.Properties['RepairForward'] -and $script:Cfg.RepairForward -eq $true
+    if($previous -and (!$previous.PSObject.Properties['Port'] -or $previous.Port -ne 8185)){
+        throw 'Die bisherige Portweiterleitung lässt sich KienzleDoku nicht eindeutig zuordnen.'
     }
-    Get-NetFirewallRule -Name 'kienzledoku-server-8185' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-    if($script:Cfg.NetworkMode -ne 'lan' -or $script:Cfg.NetworkRemove){return}
-    $ip=[Net.IPAddress]::Parse($script:Cfg.NetworkAddress)
-    if($ip.AddressFamily -ne [Net.Sockets.AddressFamily]::InterNetwork -or [Net.IPAddress]::IsLoopback($ip) -or $ip.ToString() -eq '0.0.0.0'){throw 'Konkrete lokale IPv4-Adresse erforderlich.'}
-    if(-not(Get-NetIPAddress -AddressFamily IPv4 -IPAddress $ip.ToString() -ErrorAction SilentlyContinue)){throw 'Ausgewählte Netzwerk-IP ist auf diesem Rechner nicht vorhanden.'}
-    $busy=@(Get-NetTCPConnection -LocalPort 8185 -State Listen -ErrorAction SilentlyContinue | Where-Object {$_.LocalAddress -in @($ip.ToString(),'0.0.0.0','::')})
-    if($busy.Count){throw 'Port 8185 ist auf der ausgewählten Netzwerkadresse bereits belegt. Bestehenden Dienst prüfen.'}
-    Start-Service iphlpsvc
-    # The selected LAN address is explicitly authorized by the user. Windows
-    # commonly classifies new Ethernet networks as Public. Scope by address,
-    # port and LocalSubnet instead of accidentally excluding that profile.
-    Write-Json $state @{Address=$ip.ToString();Port=8185;FirewallProfile='Any'}
-    Invoke-Native 'netsh.exe' @('interface','portproxy','add','v4tov4',('listenaddress='+$ip.ToString()),'listenport=8185','connectaddress=127.0.0.1','connectport=8185')
-    $null=New-NetFirewallRule -Name 'kienzledoku-server-8185' -DisplayName 'kienzledoku Server (8185)' -Direction Inbound -Action Allow -Enabled True -Protocol TCP -LocalPort 8185 -LocalAddress $ip.ToString() -RemoteAddress LocalSubnet -Profile Any
-    $rule=Get-NetFirewallRule -Name 'kienzledoku-server-8185' -PolicyStore ActiveStore -ErrorAction Stop
-    if(-not $rule -or $rule.Enabled.ToString() -ne 'True' -or $rule.Profile.ToString() -ne 'Any' -or $rule.Action.ToString() -ne 'Allow'){
-        throw 'Die Server-Firewallregel ist nicht mit allen Netzwerkprofilen aktiv. Windows-Firewallrichtlinien prüfen.'
+    if($lan){
+        $ip=[Net.IPAddress]::Parse($script:Cfg.NetworkAddress)
+        if($ip.AddressFamily -ne 'InterNetwork' -or [Net.IPAddress]::IsLoopback($ip) -or $ip.ToString() -eq '0.0.0.0'){throw 'Konkrete lokale IPv4-Adresse erforderlich.'}
+        $address=$ip.ToString()
+        if(!(Get-NetIPAddress -AddressFamily IPv4 -IPAddress $address -ErrorAction SilentlyContinue)){throw 'Ausgewählte Netzwerk-IP ist auf diesem Rechner nicht vorhanden.'}
+        Start-Service iphlpsvc
+        $kind=Get-KdForward $address
+        $reuse=$previous -and $previous.Address -eq $address -and $kind -eq 'local'
+        if(!$reuse -and ($kind -ne 'none' -or (Test-KdListener $address))){throw 'Port 8185 ist auf der ausgewählten Netzwerkadresse bereits belegt. Bestehenden Dienst prüfen.'}
     }
-    Log ('Firewallregel aktiv: '+$ip.ToString()+':8185; TCP; lokales Subnetz; alle Netzwerkprofile. Windows-Netzwerkprofil unverändert.')
+    $name='kienzledoku-server-8185'
+    $rule=@(Get-NetFirewallRule -PolicyStore PersistentStore -ErrorAction Stop | Where-Object {$_ -and $_.Name -eq $name})
+    if($rule.Count -and ($rule.Count -ne 1 -or $rule[0].DisplayName -ne 'kienzledoku Server (8185)' -or !$previous)){
+        throw 'Firewall für TCP 8185 enthält eine nicht eindeutig zugeordnete Regel. Bitte prüfen.'
+    }
+    if($repair){
+        if(!$lan -or !$reuse -or $rule.Count -ne 1){
+            throw 'Die LAN-Zuordnung hat sich geändert. Nur eine eigene Weiterleitung darf repariert werden.'
+        }
+        Log 'Weiterleitung auf TCP 8185 ohne Antwort. Eigenen Eintrag einmal neu anlegen.'
+        # Keep the ownership marker until add succeeds, including across an interrupted retry.
+        Remove-KdForward $address
+        $reuse=$false
+    }elseif($previous -and !$reuse){
+        Remove-KdForward $previous.Address
+    }
+    if(!$lan){
+        if($rule.Count){Remove-NetFirewallRule -Name $name -PolicyStore PersistentStore -Confirm:$false -ErrorAction Stop}
+        if($previous){Remove-Item -LiteralPath $state -Force}
+        return
+    }
+    if(!$reuse){
+        if((Get-KdForward $address) -ne 'none' -or (Test-KdListener $address)){
+            throw 'Port 8185 wurde inzwischen belegt. Fremde Dienste und Weiterleitungen bleiben erhalten.'
+        }
+        Invoke-KdNetsh @('interface','portproxy','add','v4tov4',('listenaddress='+$address),'listenport=8185','connectaddress=127.0.0.1','connectport=8185')
+    }
+    Write-Json $state @{Address=$address;Port=8185;FirewallProfile='Any'}
+    Invoke-KdWait {
+        if((Get-KdForward $address) -ne 'local'){throw 'Die Weiterleitung auf 127.0.0.1:8185 fehlt.'}
+    } 'netsh portproxy TCP 8185' 15
+    $settings=@{Name=$name;Direction='Inbound';Action='Allow';Enabled='True';Protocol='TCP';LocalPort=8185;LocalAddress=$address;RemoteAddress='LocalSubnet';Profile='Any';ErrorAction='Stop'}
+    if($rule.Count){Set-NetFirewallRule @settings -PolicyStore PersistentStore}
+    else{$null=New-NetFirewallRule @settings -DisplayName 'kienzledoku Server (8185)'}
+    Invoke-KdWait {
+        $active=Get-NetFirewallRule -Name $name -PolicyStore ActiveStore -ErrorAction Stop
+        if(!$active -or [string]$active.Enabled -ne 'True' -or [string]$active.Profile -ne 'Any' -or [string]$active.Action -ne 'Allow' -or [string]$active.Direction -ne 'Inbound'){
+            throw 'Die Server-Firewallregel ist nicht mit allen Netzwerkprofilen aktiv. Windows-Firewallrichtlinien prüfen.'
+        }
+    } 'Firewallregel TCP 8185' 15
+    Log ('Firewallregel aktiv: '+$address+':8185; TCP; lokales Subnetz; alle Netzwerkprofile. Windows-Netzwerkprofil unverändert.')
 }
 function Configure-Network {
     $owned=Test-Path -LiteralPath (Join-Path $script:Cfg.StateDirectory 'network-owned.json')
@@ -463,19 +538,98 @@ function Ensure-KeepAlive {
     }
 }
 function Assert-WindowsEndpoint([string]$Address,[string]$Token) {
-    $request=[Net.HttpWebRequest]::Create('http://'+$Address+':8185/v1/runtime/status')
-    $request.Proxy=$null;$request.AllowAutoRedirect=$false;$request.Timeout=15000
-    $request.Headers['Authorization']='Bearer '+$Token
-    $response=$request.GetResponse()
-    try{
-        $reader=New-Object IO.StreamReader($response.GetResponseStream())
-        try{$status=$reader.ReadToEnd()|ConvertFrom-Json}finally{$reader.Dispose()}
-        if($status.name -ne 'kienzledoku-commander' -or (-not $status.asr_ready -and -not ($status.PSObject.Properties['asr_on_demand'] -and $status.asr_on_demand)) -or $status.last_error){throw 'Server-Endpunkt meldet keine fehlerfreie ASR-Bereitschaft.'}
-    }finally{$response.Dispose()}
+    $role=if($script:Cfg.PSObject.Properties['ServerRole']){[string]$script:Cfg.ServerRole}else{'full'}
+    $dir=if($Action -eq 'Service'){Join-Path $script:Cfg.Base 'Logs'}else{''}
+    Assert-KdCommander $Address $Token $role $dir
     Log ('Windows-Endpunkt lokal geprüft: '+$Address+':8185 (Aufruf vom Serverrechner).')
 }
 
 . (Join-Path $PSScriptRoot 'Models.ps1')
+function Start-KdWslCommander {
+    $cmd=@('python3','/opt/kienzledoku-server/installer/control.py','start')
+    if($script:Cfg.PSObject.Properties['DirectCommanderAddress'] -and $script:Cfg.DirectCommanderAddress){
+        $cmd+=@('--wsl-lan',[string]$script:Cfg.DirectCommanderAddress)
+    }
+    Wsl $cmd
+}
+function Resume-KdCommander {
+    # Never infer a successful installation from progress text. Bind the step to
+    # the exact payload, configuration, local access files and validated models.
+    $path=Join-Path $script:Cfg.StateDirectory 'commander-step.json'
+    $ids=@((Get-FileHash -LiteralPath (Join-Path $script:Root 'linux-payload.tar')).Hash)
+    foreach($field in 'CommanderTokenFile','RemoteLlmTokenFile','RemoteDiarTokenFile'){
+        $p=$script:Cfg.$field
+        if($p -and (Test-Path -LiteralPath $p)){$ids+=@((Get-FileHash -LiteralPath $p).Hash)}
+    }
+    $signature=Get-KdSettingsHash $script:Cfg (Get-KdDigest $ids)
+    $step='install'
+    if($script:Cfg.ResumeSetup -and !$forceModels -and $script:StorageProbe.Validated -and
+       !$script:StorageProbe.RequiredPaths.Count -and (Test-Path -LiteralPath $path)){
+        try{
+            $m=Read-Json $path
+            if($m.Key -eq $signature -and $m.Step -in @('start','verify','local')){
+                $check="import sys;sys.path.insert(0,'/opt/kienzledoku-server/installer');from managed_update import verify;from pathlib import Path;verify(Path('/opt/kienzledoku-server/installer'));verify(Path('/opt/kienzledoku-server/runtime'))"
+                Wsl @('python3','-I','-B','-c',$check)
+                $step=$m.Step
+            }
+        }catch{Log 'Serverzustand geändert. Installation erneut prüfen.'}
+    }
+    if($step -eq 'install'){
+        Write-Json $path @{Key=$signature;Step='install'}
+        Assert-InstallationSpace
+        Ensure-InstallModels
+        Set-LinuxModelSources
+        Install-LinuxServer -InstallOnly
+        Write-Json $path @{Key=$signature;Step='start'}
+    }
+    Progress 'start' 'Commander starten und erneut prüfen.' 87
+    try{Start-KdWslCommander}
+    catch{Write-Json $path @{Key=$signature;Step='install'};throw}
+    if($script:Cfg.Verify -and $step -ne 'local'){
+        Write-Json $path @{Key=$signature;Step='verify'}
+        Progress 'verify' 'Synthetische Audiokette und ausgewählte Modelle prüfen.' 91
+        Wsl @('python3','/opt/kienzledoku-server/installer/control.py','verify')
+    }
+    Write-Json $path @{Key=$signature;Step='local'}
+    Progress 'network' 'Commander auf diesem Rechner prüfen.' 95
+    $token=Wsl @('python3','/opt/kienzledoku-server/installer/control.py','token') -Capture
+    Assert-WindowsEndpoint '127.0.0.1' $token
+    $clientFile=Join-Path $script:Cfg.StateDirectory 'client.token'
+    [IO.File]::WriteAllText($clientFile,$token,(New-Object Text.UTF8Encoding($false)))
+    Set-PrivateFile $clientFile
+}
+function Install-LinuxServer([switch]$InstallOnly) {
+            $linuxConfig=Join-Path $script:Cfg.StateDirectory 'linux-install.json'
+            if($script:Cfg.PSObject.Properties['RemoteLlmTokenFile'] -and $script:Cfg.RemoteLlmTokenFile){$script:Cfg | Add-Member -Force -NotePropertyName LinuxRemoteTokenFile -NotePropertyValue (Wsl-Path $script:Cfg.RemoteLlmTokenFile)}
+            if($script:Cfg.PSObject.Properties['RemoteDiarTokenFile'] -and $script:Cfg.RemoteDiarTokenFile){$script:Cfg | Add-Member -Force -NotePropertyName LinuxRemoteDiarTokenFile -NotePropertyValue (Wsl-Path $script:Cfg.RemoteDiarTokenFile)}
+            if($script:Cfg.PSObject.Properties['CommanderTokenFile'] -and $script:Cfg.CommanderTokenFile){$script:Cfg | Add-Member -Force -NotePropertyName LinuxCommanderTokenFile -NotePropertyValue (Wsl-Path $script:Cfg.CommanderTokenFile)}
+            Write-Json $linuxConfig $script:Cfg
+            Progress 'server' 'Serverlaufzeiten und Modelle in der eigenen WSL-Umgebung installieren. Dieser Schritt kann länger dauern.' 58
+            Wsl @('mkdir','-p','/opt/kienzledoku-server')
+            $linuxStage=(Wsl @('mktemp','-d','/tmp/kienzledoku-installer-XXXXXXXX') -Capture).Trim()
+            try {
+                Wsl @('tar','-xf',(Wsl-Path (Join-Path $script:Root 'linux-payload.tar')),'-C',$linuxStage)
+                Wsl @('python3',($linuxStage+'/managed_update.py'),$linuxStage,'/opt/kienzledoku-server/installer','install_server.py')
+            } finally {if($linuxStage -match '^/tmp/kienzledoku-installer-[A-Za-z0-9]+$'){Wsl @('rm','-rf','--',$linuxStage)}}
+            Wsl @('python3','/opt/kienzledoku-server/installer/install_server.py','--config',(Wsl-Path $linuxConfig))
+            if($InstallOnly){return}
+            Progress 'start' 'Server starten und Bereitschaft prüfen.' 87
+            Wsl @('python3','/opt/kienzledoku-server/installer/control.py','start')
+            if($Action -ne 'Service'){Ensure-KeepAlive}
+            if($script:Cfg.Verify){
+                Progress 'verify' 'Synthetische Audiokette und ausgewählte Modelle prüfen.' 91
+                Wsl @('python3','/opt/kienzledoku-server/installer/control.py','verify')
+            }
+            Progress 'network' 'Netzwerkfreigabe einrichten. Die folgende Windows-Administratorabfrage bestätigen.' 96
+            if($Action -ne 'Service'){Configure-Network;Configure-Autostart}
+            # Secret output is captured directly to a protected local file, never logged.
+            $token=Wsl @('python3','/opt/kienzledoku-server/installer/control.py','token') -Capture
+            Assert-WindowsEndpoint '127.0.0.1' $token
+            if($Action -ne 'Service' -and $script:Cfg.NetworkMode -eq 'lan'){Assert-WindowsEndpoint $script:Cfg.NetworkAddress $token}
+            $clientFile=Join-Path $script:Cfg.StateDirectory 'client.token'
+            [IO.File]::WriteAllText($clientFile,$token,(New-Object Text.UTF8Encoding($false)));Set-PrivateFile $clientFile
+}
+if($Action -eq 'Service'){return}
 $operationMutex=$null;$operationHeld=$false
 try {
     if($env:OS -ne 'Windows_NT'){throw 'Windows 11 x64 erforderlich.'}
@@ -523,34 +677,7 @@ try {
         if($Action -eq 'Install'){
             Ensure-Wsl
             Set-LinuxModelSources
-            $linuxConfig=Join-Path $script:Cfg.StateDirectory 'linux-install.json'
-            if($script:Cfg.PSObject.Properties['RemoteLlmTokenFile'] -and $script:Cfg.RemoteLlmTokenFile){$script:Cfg | Add-Member -Force -NotePropertyName LinuxRemoteTokenFile -NotePropertyValue (Wsl-Path $script:Cfg.RemoteLlmTokenFile)}
-            if($script:Cfg.PSObject.Properties['RemoteDiarTokenFile'] -and $script:Cfg.RemoteDiarTokenFile){$script:Cfg | Add-Member -Force -NotePropertyName LinuxRemoteDiarTokenFile -NotePropertyValue (Wsl-Path $script:Cfg.RemoteDiarTokenFile)}
-            if($script:Cfg.PSObject.Properties['CommanderTokenFile'] -and $script:Cfg.CommanderTokenFile){$script:Cfg | Add-Member -Force -NotePropertyName LinuxCommanderTokenFile -NotePropertyValue (Wsl-Path $script:Cfg.CommanderTokenFile)}
-            Write-Json $linuxConfig $script:Cfg
-            Progress 'server' 'Serverlaufzeiten und Modelle in der eigenen WSL-Umgebung installieren. Dieser Schritt kann länger dauern.' 58
-            Wsl @('mkdir','-p','/opt/kienzledoku-server')
-            $linuxStage=(Wsl @('mktemp','-d','/tmp/kienzledoku-installer-XXXXXXXX') -Capture).Trim()
-            try {
-                Wsl @('tar','-xf',(Wsl-Path (Join-Path $script:Root 'linux-payload.tar')),'-C',$linuxStage)
-                Wsl @('python3',($linuxStage+'/managed_update.py'),$linuxStage,'/opt/kienzledoku-server/installer','install_server.py')
-            } finally {if($linuxStage -match '^/tmp/kienzledoku-installer-[A-Za-z0-9]+$'){Wsl @('rm','-rf','--',$linuxStage)}}
-            Wsl @('python3','/opt/kienzledoku-server/installer/install_server.py','--config',(Wsl-Path $linuxConfig))
-            Progress 'start' 'Server starten und Bereitschaft prüfen.' 87
-            Wsl @('python3','/opt/kienzledoku-server/installer/control.py','start')
-            Ensure-KeepAlive
-            if($script:Cfg.Verify){
-                Progress 'verify' 'Synthetische Audiokette und ausgewählte Modelle prüfen.' 91
-                Wsl @('python3','/opt/kienzledoku-server/installer/control.py','verify')
-            }
-            Progress 'network' 'Netzwerkfreigabe einrichten. Die folgende Windows-Administratorabfrage bestätigen.' 96
-            Configure-Network;Configure-Autostart
-            # Secret output is captured directly to a protected local file, never logged.
-            $token=Wsl @('python3','/opt/kienzledoku-server/installer/control.py','token') -Capture
-            Assert-WindowsEndpoint '127.0.0.1' $token
-            if($script:Cfg.NetworkMode -eq 'lan'){Assert-WindowsEndpoint $script:Cfg.NetworkAddress $token}
-            $clientFile=Join-Path $script:Cfg.StateDirectory 'client.token'
-            [IO.File]::WriteAllText($clientFile,$token,(New-Object Text.UTF8Encoding($false)));Set-PrivateFile $clientFile
+            Install-LinuxServer
             if(-not $script:Cfg.StartAfterInstall){Wsl @('python3','/opt/kienzledoku-server/installer/control.py','stop')}
             Write-Json (Join-Path $script:Cfg.InstallDirectory 'config.json') $script:Cfg
             Set-PrivateFile (Join-Path $script:Cfg.InstallDirectory 'config.json')

@@ -1048,7 +1048,28 @@ CSS += """
 .level-scale span{position:absolute;transform:translateX(-50%)}
 .level-scale span:first-child{left:0;transform:none}.level-scale span:nth-child(2){left:25%}.level-scale span:nth-child(3){left:50%}.level-scale span:nth-child(4){left:75%}.level-scale span:last-child{right:0;transform:none}
 .audio-controls output{font-variant-numeric:tabular-nums;white-space:nowrap}
-#audio-controls-hint{flex-basis:100%}
+#audio-controls-hint,#multilingual-hint{flex-basis:100%}
+.language-toggle{display:inline-flex;position:relative;align-items:center;flex:none;cursor:pointer}
+.language-toggle input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.language-toggle span{display:inline-flex;align-items:center;gap:5px;border:1px solid #becbd9;border-radius:20px;
+ padding:4px 9px;color:#294560;background:#fff;font-size:12px;font-weight:650;white-space:nowrap}
+.language-toggle input:checked + span{background:#0064c8;border-color:#0064c8;color:#fff}
+.language-toggle input:focus-visible + span{outline:3px solid #6faef2;outline-offset:2px}
+.language-toggle input:disabled + span{opacity:.6}
+.language-toggle input:disabled{cursor:default}
+.language-toggle svg{width:15px;height:15px}
+.language-toggle b{font-weight:inherit}
+@media(min-width:641px) and (max-width:1220px){.language-toggle b{display:none}}
+@media(max-width:980px){
+  .topbar .server-row{gap:4px}
+  .topbar .server-badge{gap:3px;padding-inline:5px}
+  .language-toggle span{padding-inline:6px}
+}
+#language-message{margin-top:5px;color:#784400;font-size:13px}
+#language-message:empty{display:none}
+.audio-controls .pause-control{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pause-control input{width:150px;accent-color:#0064c8}
+.pause-control output{min-width:3.5em}
 """
 
 
@@ -1172,6 +1193,13 @@ def page_html(state):
                 label=html.escape(str(device.get("name") or device_index)),
             )
         )
+    # The capture worker lists devices only after the first stream has opened.
+    # An unlisted preference must still be a real option, distinct from "".
+    if selected_device and not any(str(d.get("index")) == selected_device
+                                   for d in speech.get("audio_devices") or []):
+        device_options.append('<option value="%s" selected>%s</option>' % (
+            html.escape(selected_device, quote=True),
+            html.escape(speech.get("selected_device_name") or "Gespeichertes Mikrofon")))
     device_options = "".join(device_options)
 
     requested_label = speech.get('requested_quality_label') or ''
@@ -1311,11 +1339,26 @@ def page_html(state):
             document_editor=document_editor,
         )
 
+    mode_supported = speech.get('multilingual_supported', False)
+    language_toggle = ""
+    if mode_supported:
+        language_toggle = """
+        <label class="language-toggle" title="Mehrsprachig für dieses Fenster ein- oder ausschalten. Dokumentation auf Deutsch.">
+          <input id="multilingual" type="checkbox" aria-label="Mehrsprachig" {checked} {disabled}>
+          <span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <circle cx="10" cy="10" r="8.5"/><ellipse cx="10" cy="10" rx="4" ry="8.5"/><path d="M2 10h16"/></svg>
+            <b>Mehrsprachig</b></span>
+        </label>""".format(checked='checked' if speech.get('multilingual') else '',
+                           disabled='disabled' if speech['status'] == STATUS_PROCESSING else '')
     audio_controls = """
     <details class="audio-settings" id="audio-settings">
     <summary>Aufnahme-Einstellungen</summary>
     <div class="audio-controls" aria-label="Aufnahme-Einstellungen">
       <label class="vad-switch"><input id="vad-enabled" type="checkbox" {checked}> Sprache erkennen (VAD)</label>
+      <label class="pause-control" for="vad-pause"><span id="pause-label">VAD-Pause</span>
+        <input id="vad-pause" type="range" min="200" max="3000" step="100"
+          data-normal="{pause}" data-multi="{multi_pause}" aria-describedby="audio-controls-hint">
+        <output id="pause-value" for="vad-pause"></output></label>
       <div class="level-control">
         <div class="level-labels">
           <label for="silence-threshold">Stilleschwelle <output id="threshold-value">{threshold} dBFS</output></label>
@@ -1328,8 +1371,10 @@ def page_html(state):
         <div class="level-scale" aria-hidden="true"><span>−96</span><span>−72</span><span>−48</span><span>−24</span><span>0 dBFS</span></div>
       </div>
       <div id="audio-controls-hint" class="small">Griff im Pegelbalken verschieben, um die Stilleschwelle einzustellen. Unterhalb der Schwelle wird stummgeschaltet; Pausen bleiben erhalten. Für diesen Client gespeichert. Änderungen gelten für kommende Verarbeitung.</div>
+      <div id="multilingual-hint" class="small">Die VAD-Pause bestimmt, ab welcher Sprechpause getrennt wird. Record speichert die Dauer für Deutsch und Mehrsprachig getrennt.</div>
       <div id="audio-controls-message" class="small" role="status" aria-live="polite"></div>
     </div></details>""".format(checked='checked' if speech.get('vad_enabled', True) else '',
+                  pause=speech.get('vad_pause_ms', 2000), multi_pause=speech.get('multilingual_pause_ms', 500),
                   threshold=int(speech.get('silence_threshold_dbfs', -50)), level=speech.get('audio_dbfs', -96),
                   level_percent=max(0, min(100, (float(speech.get('audio_dbfs', -96)) + 96) / 96 * 100)))
     if speech['status'] != STATUS_RECORDING:
@@ -1426,9 +1471,10 @@ def page_html(state):
   <div class="primary-screen">
     <div class="record-heading"><div class="logo-slot"><img src="/logo.svg" alt="kienzledoku record"></div><div><header class="topbar"><h1><a class="brand-link" href="https://kienzledoku.de" rel="noopener noreferrer">kienzledoku record</a>
       <span class="brand-byline">v{version} · von Dr. Thomas Kienzle</span></h1>
-      <div class="server-row">{t2med_badge}{asr_badge}{diarization_badge}{llm_badge}<span id="gpu-temperatures">{temperature_badges}</span></div></header>
+      <div class="server-row">{language_toggle}{t2med_badge}{asr_badge}{diarization_badge}{llm_badge}<span id="gpu-temperatures">{temperature_badges}</span></div></header>
     <section class="patient-row"><div class="patient-name" id="patient-name">{patient_name}</div>
       <div class="patient-birth">Geburtsdatum: <strong id="patient-birth">{birth_date}</strong></div></section></div></div>
+    <div id="language-message" role="status"></div>
     <div class="notice err" id="patient-error" {patient_error_hidden}>{patient_error}</div>
     {status_notices}
     {workspace}
@@ -1442,10 +1488,54 @@ def page_html(state):
   const initialStatus = {initial_status};
   const csrf = {csrf_json};
   const vadToggle = document.getElementById('vad-enabled');
+  const multilingualToggle = document.getElementById('multilingual');
+  const pauseSlider = document.getElementById('vad-pause');
+  const languageMessage = document.getElementById('language-message');
+  const multiActive = () => Boolean(multilingualToggle && multilingualToggle.checked);
+  function showPause() {{
+    if (!pauseSlider) return;
+    pauseSlider.disabled = !vadToggle.checked;
+    pauseSlider.value = multiActive() ? pauseSlider.dataset.multi : pauseSlider.dataset.normal;
+    document.getElementById('pause-label').textContent = 'VAD-Pause · ' + (multiActive() ? 'Mehrsprachig' : 'Deutsch');
+    const duration = (pauseSlider.value / 1000).toFixed(1).replace('.', ',') + ' s';
+    document.getElementById('pause-value').textContent = duration;
+    pauseSlider.setAttribute('aria-valuetext', duration);
+  }}
+  showPause();
+  function showLanguage(data) {{
+    if (!multilingualToggle) return;
+    languageMessage.textContent = multiActive() ? 'Mehrsprachig in diesem Fenster. Übersetzungen, Dosierungen und Verneinungen besonders prüfen.'
+      : (data.multilingual_transcript ? 'Neue Abschnitte auf Deutsch. Für den gemischten Gesamttext bleibt der mehrsprachige Prompt aktiv.' : '');
+    if (data.active_prompt) {{
+      const pre = document.querySelector('.prompt-tooltip pre');
+      if (pre && pre.textContent !== data.active_prompt) {{
+        pre.textContent = data.active_prompt;
+        document.querySelector('.prompt-tooltip summary').title = data.active_prompt;
+      }}
+    }}
+  }}
+  showLanguage({{}});
+  let languageError = false;
+  if (multilingualToggle) multilingualToggle.addEventListener('change', async () => {{
+    multilingualToggle.disabled = true;
+    const requested = multilingualToggle.checked;
+    languageError = false;
+    try {{
+      const body = new URLSearchParams({{csrf, do:'speech_multilingual', enabled:String(requested)}});
+      const response = await fetch('/action', {{method:'POST', body}});
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      showLanguage(data);
+    }} catch (error) {{
+      multilingualToggle.checked = !requested;
+      languageMessage.textContent = 'Sprachmodus konnte nicht geändert werden. Bitte erneut versuchen.';
+      languageError = true;
+    }} finally {{ multilingualToggle.disabled = false; showPause(); }}
+  }});
   const thresholdSlider = document.getElementById('silence-threshold');
   const controlsMessage = document.getElementById('audio-controls-message');
   let controlsPending = false, controlsSending = false, controlsTimer;
-  let acknowledgedControls = vadToggle ? {{vad_enabled:vadToggle.checked, silence_threshold_dbfs:Number(thresholdSlider.value)}} : null;
+  let acknowledgedControls = vadToggle ? {{vad_enabled:vadToggle.checked, vad_pause_ms:pauseSlider.dataset.normal, multilingual_pause_ms:pauseSlider.dataset.multi, silence_threshold_dbfs:Number(thresholdSlider.value)}} : null;
   async function saveAudioControls() {{
     if (controlsSending) return;
     controlsSending = true;
@@ -1453,7 +1543,7 @@ def page_html(state):
       while (controlsPending) {{
         controlsPending = false;
         const body = new URLSearchParams({{csrf, do:'speech_audio_controls',
-          vad_enabled:vadToggle.checked ? 'true':'false', threshold:thresholdSlider.value}});
+          vad_enabled:vadToggle.checked ? 'true':'false', vad_pause_ms:pauseSlider.dataset.normal, multilingual_pause_ms:pauseSlider.dataset.multi, threshold:thresholdSlider.value}});
         const response = await fetch('/action', {{method:'POST', body}});
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || 'Audio-Einstellungen konnten nicht gespeichert werden.');
@@ -1463,6 +1553,9 @@ def page_html(state):
     }} catch(error) {{
       controlsPending = false;
       vadToggle.checked = acknowledgedControls.vad_enabled;
+      pauseSlider.dataset.normal = acknowledgedControls.vad_pause_ms;
+      pauseSlider.dataset.multi = acknowledgedControls.multilingual_pause_ms;
+      showPause();
       thresholdSlider.value = acknowledgedControls.silence_threshold_dbfs;
       thresholdSlider.setAttribute('aria-valuetext', thresholdSlider.value + ' dBFS');
       document.getElementById('threshold-value').textContent = thresholdSlider.value + ' dBFS';
@@ -1479,6 +1572,12 @@ def page_html(state):
   }}
   if (vadToggle && thresholdSlider) {{
     vadToggle.addEventListener('change', audioControlsChanged);
+    vadToggle.addEventListener('change', showPause);
+    pauseSlider.addEventListener('input', () => {{
+      pauseSlider.dataset[multiActive() ? 'multi' : 'normal'] = pauseSlider.value;
+      showPause();
+      audioControlsChanged();
+    }});
     thresholdSlider.addEventListener('input', audioControlsChanged);
     thresholdSlider.addEventListener('change', audioControlsChanged);
   }}
@@ -1546,6 +1645,7 @@ def page_html(state):
         clearReview();
         window.location.reload(); return;
       }}
+      if (multilingualToggle && !multilingualToggle.disabled && !languageError && data.multilingual === multiActive()) showLanguage(data);
       const message = document.getElementById('speech-message');
       if (message) message.textContent = data.message || '';
       const elapsed = document.getElementById('speech-elapsed');
@@ -1633,6 +1733,7 @@ def page_html(state):
         status_notices=status_notices,
         workspace=workspace,
         audio_controls=audio_controls,
+        language_toggle=language_toggle,
         technical='' if state.test_patient else technical,
         csrf=html.escape(state.csrf),
         csrf_json=json.dumps(state.csrf),
@@ -1755,14 +1856,22 @@ def open_ui_window(url, script_dir, *, foreground=False):
             command.extend([profile, os.path.join(script_dir, 'assets', 'kienzledoku-record.ico')])
         if sys.platform == "darwin" and os.path.isfile(icon_path):
             command.append(icon_path)
-        process = subprocess.Popen(
-            command,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.DEVNULL,
-            # Inherit the launcher's protected log descriptor. Native GTK,
-            # WebKit and bubblewrap failures must remain diagnosable.
-            start_new_session=True,
-        )
+        try:
+            process = subprocess.Popen(
+                command,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.DEVNULL,
+                # Inherit the launcher's protected log descriptor. Native GTK,
+                # WebKit and bubblewrap failures must remain diagnosable.
+                start_new_session=True,
+            )
+        except OSError as exc:
+            if sys.platform != "win32":
+                raise
+            raise RuntimeError(
+                "Windows konnte kienzledoku_window.exe nicht starten (Fehler %s). "
+                "Bitte in Windows-Sicherheit den Schutzverlauf und die Intelligente App-Steuerung prüfen."
+                % (getattr(exc, "winerror", None) or exc.errno)) from None
         # The UI capability must not be readable in another user's process list.
         try:
             if sys.platform == 'win32' and foreground:
@@ -1778,7 +1887,7 @@ def open_ui_window(url, script_dir, *, foreground=False):
         return process, ('native-webview2' if sys.platform == 'win32' else
                          'native-webkit' if sys.platform == 'darwin' else 'native-webkitgtk')
     if sys.platform == 'win32':
-        raise RuntimeError('WebView2-Fenster fehlt. Bitte das vollständige Windows-Paket installieren.')
+        raise RuntimeError('kienzledoku_window.exe fehlt oder ist gesperrt. Bitte den Schutzverlauf in Windows-Sicherheit und das Installationspaket prüfen.')
     if sys.platform == 'darwin' or sys.platform.startswith('linux'):
         raise RuntimeError('Natives Record-Fenster fehlt. Bitte den Plattform-Installer erneut ausführen.')
     opened = webbrowser.open(url, new=1, autoraise=True)
@@ -1893,13 +2002,31 @@ def make_handler(state):
                     if state.test_patient and action in ('write', 'write_resolved', 'patient', 'encounter'):
                         self._send_html("Der Testpatient hat keine T2med-Akte.", 403)
                         return
+                    if action == 'speech_multilingual':
+                        enabled = form.get('enabled')
+                        try:
+                            if enabled not in (['true'], ['false']):
+                                raise ValueError()
+                            state.speech.set_multilingual(enabled == ['true'])
+                        except ValueError:
+                            self._send_json({'error': 'Sprachmodus ist nicht verfügbar.'}, 400)
+                            return
+                        snapshot = state.speech.snapshot()
+                        self._send_json({k: snapshot[k] for k in ('multilingual', 'multilingual_transcript', 'active_prompt')})
+                        return
                     if action == 'speech_audio_controls':
                         try:
                             raw = form.get('vad_enabled') or []
                             thresholds = form.get('threshold') or []
                             if len(raw) != 1 or raw[0] not in ('true', 'false') or len(thresholds) != 1:
                                 raise ValueError('Ungültige Audio-Einstellungen')
-                            controls = state.speech.set_audio_controls(raw[0] == 'true', int(thresholds[0]))
+                            pauses = {}
+                            for key in ('vad_pause_ms', 'multilingual_pause_ms'):
+                                if key in form:
+                                    if len(form[key]) != 1:
+                                        raise ValueError()
+                                    pauses[key] = int(form[key][0])
+                            controls = state.speech.set_audio_controls(raw[0] == 'true', int(thresholds[0]), **pauses)
                         except (ValueError, OSError):
                             self._send_json({'error': 'Audio-Einstellungen konnten nicht gespeichert werden. Schwelle und Schreibrechte prüfen.'}, 400)
                             return
@@ -1934,10 +2061,10 @@ def make_handler(state):
                         state.review_revision += 1
                         if state.patient is None:
                             raise ValueError("Bitte zuerst den Patienten laden/prüfen.")
-                        audio_device = (form.get("audio_device") or [""])[0]
                         diarized_text = (form.get("diarized_text") or [""])[0]
                         state.speech.set_diarized_text(diarized_text)
-                        state.speech.set_audio_device(audio_device)
+                        if "audio_device" in form:
+                            state.speech.set_audio_device(form["audio_device"][0])
                         state.speech.set_quality((form.get('quality') or [None])[0])
                         state.speech.start()
                         state.message = ""
@@ -2345,7 +2472,14 @@ def main():
         from kienzledoku_settings import run_settings
         from kienzledoku_update import Lease
         with Lease(record_config.config_dir() / 'update.lock'):
-            saved = run_settings(no_browser=args.no_browser, window_opener=open_ui_window, setup=args.setup)
+            try:
+                saved = run_settings(no_browser=args.no_browser, window_opener=open_ui_window, setup=args.setup)
+            except RuntimeError as exc:
+                if sys.platform != 'win32' or args.no_browser:
+                    raise
+                import ctypes
+                ctypes.windll.user32.MessageBoxW(None, str(exc), f'kienzledoku record {VERSION}', 0x10)
+                return 1
         if args.settings and saved == 'uninstall':
             return 68  # Native launcher confirms removal after releasing the settings lease.
         if saved == 'test_patient':

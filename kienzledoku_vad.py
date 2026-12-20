@@ -29,23 +29,38 @@ def rms(pcm):
 
 class AudioControls:
     """Each recording window owns its state; no shared mutable user defaults."""
-    def __init__(self, enabled=True, threshold=DEFAULT_THRESHOLD):
+    def __init__(self, enabled=True, threshold=DEFAULT_THRESHOLD, multilingual=False,
+                 vad_pause_ms=2000, multilingual_pause_ms=500):
         self._lock = threading.Lock()
-        self.update(enabled, threshold)
+        self.update(enabled, threshold, multilingual, vad_pause_ms, multilingual_pause_ms)
 
     @staticmethod
-    def validate(enabled, threshold):
+    def validate(enabled, threshold, multilingual=False, vad_pause_ms=2000, multilingual_pause_ms=500):
         if type(enabled) is not bool or type(threshold) is not int or not MIN_THRESHOLD <= threshold <= MAX_THRESHOLD:
             raise ValueError('VAD benötigt an/aus und eine Stilleschwelle zwischen −80 und −20 dBFS.')
+        if type(multilingual) is not bool:
+            raise ValueError('Mehrsprachig benötigt an/aus.')
+        for pause in (vad_pause_ms, multilingual_pause_ms):
+            if type(pause) is not int or not 200 <= pause <= 3000 or pause % 100:
+                raise ValueError('Die VAD-Pause muss zwischen 200 und 3000 ms liegen (100-ms-Schritte).')
 
-    def update(self, enabled, threshold):
-        self.validate(enabled, threshold)
+    def update(self, enabled, threshold, multilingual=False, vad_pause_ms=2000, multilingual_pause_ms=500):
+        self.validate(enabled, threshold, multilingual, vad_pause_ms, multilingual_pause_ms)
         with self._lock:
-            self.enabled, self.threshold = enabled, threshold
+            self.enabled, self.threshold, self.multilingual = enabled, threshold, multilingual
+            self.vad_pause_ms, self.multilingual_pause_ms = vad_pause_ms, multilingual_pause_ms
+
+    def set_multilingual(self, enabled):
+        if type(enabled) is not bool:
+            raise ValueError('Mehrsprachig benötigt an/aus.')
+        with self._lock:
+            self.multilingual = enabled
 
     def snapshot(self):
         with self._lock:
-            return {'vad_enabled': self.enabled, 'silence_threshold_dbfs': self.threshold}
+            return {'vad_enabled': self.enabled, 'silence_threshold_dbfs': self.threshold,
+                    'multilingual': self.multilingual, 'vad_pause_ms': self.vad_pause_ms,
+                    'multilingual_pause_ms': self.multilingual_pause_ms}
 
 
 class SilenceGate:
@@ -123,7 +138,11 @@ class SilenceGate:
         self.open = False
 
 
-def speech_spans(pcm, enabled=True):
+# „Mehrsprachig“ teilt schon bei kurzen Pausen: Frage und Antwort können verschiedene Sprachen haben.
+MULTILINGUAL_VAD = {'min_silence_duration_ms': 500, 'speech_pad_ms': 250}
+
+
+def speech_spans(pcm, enabled=True, multilingual=False, pause_ms=None):
     """Padded sample ranges. Pure silence never loads VAD or calls Whisper."""
     if not pcm or not any(pcm):
         return []
@@ -132,7 +151,10 @@ def speech_spans(pcm, enabled=True):
     try:
         from kienzledoku_vad_model import get_speech_timestamps, np
         audio = np.frombuffer(pcm, dtype='<i2').astype(np.float32) / 32768.0
-        return get_speech_timestamps(audio)
+        options = dict(MULTILINGUAL_VAD) if multilingual else {}
+        if pause_ms is not None and pause_ms != (500 if multilingual else 2000):
+            options['min_silence_duration_ms'] = pause_ms
+        return get_speech_timestamps(audio, **options)
     except Exception as exc:
         raise RuntimeError('VAD konnte nicht ausgeführt werden. Client-Installation prüfen oder VAD für kommende Blöcke ausschalten.') from exc
 

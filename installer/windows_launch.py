@@ -31,7 +31,7 @@ def main():
             while installer.snapshot()['running'] or uninstaller.snapshot()['running']: time.sleep(.25)
         return process.returncode
     except Exception:
-        args.ready_file.write_text('Der Installationsassistent konnte nicht gestartet werden. Bitte WebView2 und das Installationspaket prüfen.',encoding='utf-8')
+        args.ready_file.write_text('Das Installationsfenster konnte nicht geöffnet werden. Prüfen Sie in Windows-Sicherheit den Schutzverlauf auf eine Blockierung von kienzledoku_window.exe und anschließend die WebView2-Laufzeit.',encoding='utf-8')
         return 1
     finally:
         if server: server.shutdown();server.server_close()

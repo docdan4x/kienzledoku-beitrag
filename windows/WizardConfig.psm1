@@ -15,6 +15,8 @@ function New-WizardServerConfig($InputConfig,$Previous,$Hardware,[string]$State,
     $cfg.Sources=@($ui.sources -split '\r?\n'|ForEach-Object{$_.Trim()}|Where-Object{$_})
     $cfg.StateDirectory=$State;$cfg.TokenFile=Join-Path $State 'hf.token'
     $cfg.NetworkMode=[string]$ui.network;$cfg.NetworkAddress=if($ui.network -eq 'lan'){[string]$ui.listen_host}else{''}
+    # Windows 11 22H2+ supports mirrored networking in the dedicated WSL service account.
+    $cfg.DirectCommanderAddress=if($cfg.NetworkMode -eq 'lan' -and $Hardware.Build -ge 22621){$cfg.NetworkAddress}else{''}
     $cfg.NetworkRemove=$false;$cfg.Autostart=[bool]$ui.autostart;$cfg.StartAfterInstall=$true
     $cfg.Verify=[bool]$ui.verify;$cfg.VerifyModelFiles=[bool]$ui.verify_models
     $cfg.CleanupModelStaging=[bool]$ui.cleanup_staging;$cfg.ForceModelVerification=($ui.verify_models -and $ui.recheck_models)
@@ -26,6 +28,7 @@ function New-WizardServerConfig($InputConfig,$Previous,$Hardware,[string]$State,
     $cfg.RemoteLlmTokenFile=Join-Path $State 'remote-llm.token'
     $cfg.CommanderTokenFile=Join-Path $State 'installer-commander.token'
     $cfg.EnabledFields=@($ui.fields);$cfg.QualityModels=$ui.quality_models;$cfg.PromptText=[string]$ui.prompt
+    if($ui.multilingual_prompt){$cfg.MultilingualPromptText=[string]$ui.multilingual_prompt}
     $cfg.AdminRetryId=[guid]::NewGuid().ToString('N')
     $assigned=$null -ne $ui.PSObject.Properties['gpu_uuids']
     if($assigned){

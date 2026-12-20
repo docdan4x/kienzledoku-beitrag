@@ -2,6 +2,9 @@
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 import argparse
+from contextlib import ExitStack
+import errno
+from socketserver import TCPServer
 import ipaddress
 import json
 import os
@@ -343,6 +346,49 @@ class SerialRuntime(Runtime):
             self.stop_llm()
             raise BackendFailure('LLM konnte nicht bereitgestellt werden.') from None
 
+class LanSocket(TCPServer):
+    """Second IPv4 socket. The original API owns auth, limits and all requests."""
+    allow_reuse_address = True
+    request_queue_size = API.request_queue_size
+
+    def __init__(self, address, api):
+        self.process_request = api.process_request
+        self.handle_error = api.handle_error
+        super().__init__(address, api.RequestHandlerClass)
+
+
+def open_lan(api, address, timeout=60):
+    ip = ipaddress.IPv4Address(address)
+    if (str(ip) != address or ip.is_loopback or ip.is_multicast or ip.is_unspecified or
+            ip.is_reserved or api.server_address[0] != '127.0.0.1'):
+        raise ValueError('WSL benötigt eine konkrete zweite IPv4-Adresse.')
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            return LanSocket((str(ip), api.server_port), api)
+        except OSError as exc:
+            # At boot DHCP and WSL mirroring may lag behind systemd.
+            if exc.errno != errno.EADDRNOTAVAIL or time.monotonic() >= deadline:
+                raise
+            time.sleep(1)
+
+
+def serve(api, address):
+    with ExitStack() as stack:
+        stack.enter_context(api)
+        if address:
+            lan = stack.enter_context(open_lan(api, address))
+            worker = threading.Thread(target=lan.serve_forever, name='commander-lan', daemon=True)
+            worker.start()
+            stack.callback(worker.join)
+            stack.callback(lan.shutdown)
+        def stop(*_):
+            threading.Thread(target=api.shutdown, daemon=True).start()
+        signal.signal(signal.SIGTERM, stop)
+        signal.signal(signal.SIGINT, stop)
+        api.serve_forever()
+
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--config',required=True,type=Path)
@@ -363,15 +409,7 @@ def main():
     with owner(settings.control_dir):
         commander=SerialCommander(settings,SerialRuntime(settings))
         try:
-            server=API((settings.host,settings.port),commander)
-            def stop(*_):
-                threading.Thread(target=server.shutdown,daemon=True).start()
-            signal.signal(signal.SIGTERM,stop)
-            signal.signal(signal.SIGINT,stop)
-            try:
-                server.serve_forever()
-            finally:
-                server.server_close()
+            serve(API((settings.host,settings.port),commander), os.environ.get('KIENZLEDOKU_WSL_LAN'))
         finally:
             commander.close()
 

@@ -21,7 +21,7 @@ class WindowsWizardTests(unittest.TestCase):
             p=patch.object(client,target,return_value=value);p.start();self.addCleanup(p.stop)
         self.info=dict(client=False,previous={},hardware=dict(Build=26100,Architecture='AMD64',RamBytes=64*2**30,Gpus=[dict(Index=0,Uuid='GPU-00000000-0000-0000-0000-000000000001',Name='RTX 3090',VramMiB=24576)],Addresses=[dict(IPAddress='10.0.83.50')]))
         self.hw=win.hardware(self.info);self.cfg=win.defaults(self.hw,self.base)
-        self.cfg.update(cache_directory=r'C:\Models',install_directory=r'C:\Programs\kienzledoku Server')
+        self.cfg.update(cache_directory=r'C:\kienzledoku\Modelle',install_directory=r'C:\kienzledoku')
     def test_upgrade_cleanup_requires_installed_deselected_models_and_fresh_consent(self):
         self.info['installed_models'] = {'9b-q6': 1024, 'qwen4-q4': 4096}
         self.info['previous'] = {'ReanalysisUnload': 'always'}
@@ -88,7 +88,7 @@ class WindowsWizardTests(unittest.TestCase):
         self.assertEqual(cfg['mode'],'combined');self.assertEqual(cfg['quality_models'],old['QualityModels'])
         self.assertEqual(cfg['prompt'],'CUSTOM PROMPT');self.assertEqual(cfg['parallel_model'],'gemma12-q8')
         self.assertEqual(cfg['hf_token'],'hf_synthetic');self.assertEqual(cfg['server_token'],'synthetic-commander')
-        self.assertEqual(cfg['sources'],r'E:\Offline');self.assertEqual(cfg['diarization_mode'],'with_asr')
+        self.assertIn(r'E:\Offline',cfg['sources'].splitlines());self.assertIn(r'D:\Models',cfg['sources'].splitlines());self.assertEqual(cfg['install_directory'],r'C:\kienzledoku');self.assertEqual(cfg['diarization_mode'],'with_asr')
     def test_disabled_diarization_and_split_turbo_config_are_preserved(self):
         self.info['previous']={'ServerRole':'asr','Diarization':False,'AsrModel':'turbo-int8','RemoteDiarUrl':'http://diar:8185'}
         cfg=win.defaults(win.hardware(self.info),self.base)

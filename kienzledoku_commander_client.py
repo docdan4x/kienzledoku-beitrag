@@ -180,13 +180,17 @@ class CommanderClient:
             fields = validate_fields(value["fields"])
             prompt = value["prompt"]
             prompt_template = value["prompt_template"]
+            multilingual = value.get("multilingual_prompt")
+            if multilingual is not None and (not isinstance(multilingual, str)
+                    or not multilingual.strip() or len(multilingual) > 204000):
+                raise ValueError()
             if (not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 200000
                     or not isinstance(prompt_template, str) or len(prompt_template) > 200000):
                 raise ValueError()
         except (KeyError, TypeError, ValueError):
             raise RuntimeError("Commander liefert keine gültige Dokumentationskonfiguration.") from None
         return {"fields": fields, "prompt": prompt, "prompt_template": prompt_template,
-                "legacy": False}
+                "legacy": False, **({"multilingual_prompt": multilingual} if multilingual else {})}
 
     def runtime_status(self):
         value = self.request("/v1/runtime/status", timeout=12)
@@ -290,7 +294,7 @@ class CommanderClient:
         except (KeyError, TypeError, ValueError):
             raise RuntimeError("Commander liefert keine gültigen Qualitätsprofile.") from None
 
-    def extract(self, transcript, quality, profiles, recording_finalized=False, fields=None, reanalysis=False):
+    def extract(self, transcript, quality, profiles, recording_finalized=False, fields=None, reanalysis=False, multilingual=False):
         if recording_finalized is not True:
             raise ValueError("Die Aufnahme muss vor der Dokumentation vollständig beendet sein.")
         if not isinstance(transcript, str) or not transcript.strip():
@@ -307,6 +311,8 @@ class CommanderClient:
                 payload["reanalysis"] = True
         if quality != "auto":
             payload["quality"] = quality
+        if multilingual:
+            payload["prompt_profile"] = "multilingual"
         result = self.request("/v1/documentation/extract", payload)
         try:
             from kienzledoku_document import parse_documentation_json

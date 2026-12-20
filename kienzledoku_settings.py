@@ -23,6 +23,7 @@ FIELDS = [
  ('connection', 'allow_insecure_tls', 'Lokales T2med-Zertifikat ohne Prüfung akzeptieren', 'checkbox'),
  ('commander', 'url', 'Commander-Adresse', 'text'),
  ('record', 'diarization', 'Sprechertrennung verwenden', 'checkbox'),
+ ('record', 'multilingual', 'Mehrsprachig für neue Record-Fenster einschalten (Dokumentation auf Deutsch)', 'checkbox'),
  ('record', 'microphone', 'Mikrofon (leer = Standard; Auswahl auch in der Aufnahme)', 'text'),
  ('record', 'output_mode', 'Dokumentationsformat', 'output'),
  ('record', 'single_code', 'Kürzel für Freitext', 'text'),
@@ -43,7 +44,7 @@ def run_settings(no_browser=False, window_opener=None, setup=False):
     class Handler(SecureLocalHandler, BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
-        def page(self):
+        def page(self, *, saved=False):
             fields = []
             for section, key, label, kind in fields_to_show:
                 value = state['config'][section][key]
@@ -77,6 +78,7 @@ def run_settings(no_browser=False, window_opener=None, setup=False):
             if can_uninstall:
                 buttons += '<p><button name="action" value="uninstall">Client deinstallieren …</button></p>'
             key_field = '<label>Commander-Zugang (leer = unverändert)<input type="password" name="commander_token" autocomplete="new-password"></label>'
+            key_field += '<small>„KI-Dienste prüfen“ testet den Zugang. Erst „Speichern“ übernimmt ihn und leert das Feld.</small>'
             if not setup and not production_build():
                 key_field += '<label>Eigener API-Key für Direktbetrieb (leer = unverändert)<input type="password" name="direct_key" autocomplete="new-password"></label>'
             key_note = ('Diese Version verwendet den eingebetteten KienzleDoku-Hersteller-Key für Direktbetrieb und Connect.'
@@ -92,12 +94,49 @@ button{padding:12px 16px;margin:8px 4px 0 0}p{line-height:1.5}.notice{white-spac
 <p>%s
 Die Zertifikatsausnahme betrifft ausschließlich das eingetragene T2med-Ziel. Änderungen gelten für den nächsten Patientenvorgang.</p>
 %s</form>
-<script>window.addEventListener('kienzledoku-close-request',()=>{window.close();});</script></html>'''
+<script>
+window.addEventListener('kienzledoku-close-request',()=>{window.close();});
+// Keep only a manually typed value in the current window. The settings
+// server never renders credentials and the browser has no persisted draft.
+document.addEventListener('input', e => {
+  if (e.target.name === 'commander.url') e.target.form.elements.commander_token.value = '';
+});
+document.addEventListener('submit', async e => {
+  const button = e.submitter, form = e.target;
+  if (!button || !['save','devices','audio_test','check'].includes(button.value)) return;
+  e.preventDefault();
+  if (form.inert) return;
+  const body = new URLSearchParams(new FormData(form));
+  body.set('action',button.value);
+  const token = form.elements.commander_token;
+  const url = form.elements['commander.url'].value.trim();
+  form.inert = true;
+  try {
+    const response = await fetch('/', {method:'POST', body, cache:'no-store'});
+    if (!response.ok) throw Error();
+    const next = new DOMParser().parseFromString(await response.text(), 'text/html');
+    const fresh = next.querySelector('form');
+    if (!fresh) throw Error();
+    if (response.headers.get('X-Record-Saved') !== '1') {
+      // Preserve the typed address on validation errors as well.
+      fresh.elements['commander.url'].value = url;
+      fresh.elements.commander_token.replaceWith(token);
+    }
+    document.querySelector('.notice').replaceWith(next.querySelector('.notice'));
+    form.replaceWith(fresh);
+    document.querySelector('.notice').scrollIntoView({block:'nearest'});
+  } catch {
+    document.querySelector('.notice').textContent = 'Vorgang ohne Bestätigung. Bitte Einstellungen prüfen.';
+  } finally { form.inert = false; }
+});
+</script></html>'''
                     % (config.RECORD_VERSION, heading, config.RECORD_VERSION, heading, explanation, html.escape(state['message']), csrf, ''.join(fields), key_field, key_note, buttons)).encode('utf-8')
             self.send_response(200)
             self.send_header('Content-Type', 'text/html; charset=utf-8')
             self.send_header('Content-Length', str(len(data)))
             self.send_header('Cache-Control', 'no-store')
+            if saved:
+                self.send_header('X-Record-Saved', '1')
             # Keep the local Origin on form POSTs. no-referrer makes Chromium
             # send Origin: null, which our strict local authorization rejects.
             self.send_header('Referrer-Policy', 'same-origin')
@@ -155,10 +194,10 @@ Die Zertifikatsausnahme betrifft ausschließlich das eingetragene T2med-Ziel. Ä
                     config.save(candidate); state['config'] = candidate
                     state['message'] = 'Gespeichert. T2med-Aufruf: ' + ('kienzledoku://record' if candidate['connection']['mode'] == 'connect' else 'kienzledoku-record://record')
                     result = True
+                    self.page(saved=True)
                     if setup:
-                        self.page()
                         stopped.set()
-                        return
+                    return
                 elif action == 'check':
                     state['config'] = candidate
                     lines = []
@@ -171,7 +210,7 @@ Die Zertifikatsausnahme betrifft ausschließlich das eingetragene T2med-Ziel. Ä
                     except Exception as exc:
                         lines.append('Commander: ' + str(exc))
                     if form.get('commander_token', [''])[0]:
-                        lines.append('Der eingegebene Zugang wurde nur geprüft. Zum Speichern erneut eingeben.')
+                        lines.append('Der eingegebene Zugang wurde nur geprüft. Bitte noch speichern.')
                     state['message'] = '\n'.join(lines)
                 elif not setup and action in ('devices', 'audio_test'):
                     import sounddevice as sd
