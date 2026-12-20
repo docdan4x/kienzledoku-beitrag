@@ -1,61 +1,98 @@
 # Technik, Konfiguration und Fehlerhilfe
 
-[Zur Übersicht](../README.md) · [Installation](installation.md)
+[Übersicht](../README.md) · [Installation](installation.md) · [Connect in der Praxis](connect.md) · [Record bedienen](bedienung.md)
 
-Diese Seite beschreibt die Komponenten von KienzleDoku 1.8.3. Die ältere technische Beschreibung steht in der [archivierten README](archiv/readme-vor-2026-11-15.md).
+Die Angaben zur Modulverwaltung und zu den systemweiten Einstellungen gelten ab Connect 2.1. In **1.9.2** verwaltet Record die Verbindung zu T2med im jeweiligen Benutzerkonto. Der Aufruf erfolgt über die [Record-Vorlage für 1.9.2](t2med.md#record).
 
 ## Aufgaben der Komponenten
 
-- **Record:** Mikrofonaufnahme, Transkript, editierbarer Dokumentationsentwurf und bewusste Übernahme in T2med.
-- **Commander:** gemeinsamer KI-Endpunkt für Spracherkennung, optionale Sprecherzuordnung und LLM; Warteschlange und Modellwechsel.
-- **Connect:** T2med-Anbindung und URL-Aufruf. Connect steuert keine KI-Modelle.
-
-Client und Server können auf demselben Rechner oder getrennt im Praxisnetz
-laufen. Im aktuellen Installerstand verwendet der Client immer Commander,
-normalerweise `http://SERVER:8185`. Ein eigener LLM-Commander auf einem zweiten
-Rechner ist möglich; dessen Modelle, Felder und Prompt sind dann maßgeblich.
-Es erfolgt bei Ausfall kein stiller Wechsel auf ein anderes LLM.
-
-## Modellbetrieb
-
-**Seriell:** Modelle werden nach Bedarf geladen und vor dem nächsten Schritt
-entladen. Im verschärft seriellen Modus lädt Whisper mit dem ersten Audioblock,
-bleibt zwischen Audioblöcken geladen und wird vor Sprecherzuordnung bzw. LLM
-entladen. Nach der Verarbeitung wird es erst beim nächsten Audioblock nachgeladen.
-Record puffert währenddessen im Arbeitsspeicher.
-
-**Parallel geladen:** Bei ausreichendem Speicher können Modelle gleichzeitig
-resident bleiben. Das bedeutet nicht, dass die Verarbeitungsschritte eines
-Gesprächs gleichzeitig ablaufen.
-
-Die Sprecherzuordnung ist unabhängig wählbar: immer geladen, zusammen mit
-Whisper oder seriell nach Whisper und vor dem LLM. Hardware- und Modellgrenzen
-zeigt der Installer. Messwerte auf einer Plattform sind keine Speicherzusage
-für beliebig lange Gespräche auf anderen Systemen.
-
-![Ablauf auf eigener Hardware](images/ki-ablauf.svg)
-
-[Benchmarks und Modelle](https://kienzledoku.de/benchmarks.html)
+| Was möchten Sie ändern? | Wo nehmen Sie die Änderung vor? |
+| --- | --- |
+| Programme installieren, aktualisieren oder entfernen, einen Dienst einrichten | Modulverwaltung bzw. Installer der jeweiligen Plattform |
+| T2med-Ziel, CDN-Port, Zertifikatsfreigaben, Modulstarter und Gerätezuordnung | [KienzleDoku Connect](connect.md) auf dem betroffenen Rechner |
+| Knöpfe und übergebene Aktion | [Drittanbieter-Zugriffe in T2med](t2med.md) |
+| Mikrofon, Verbindung zum Commander, Sprechertrennung und Ausgabeform | Record im jeweiligen Benutzerkonto |
+| Modelle, Speicherstrategie, Zuordnung der Qualitätsstufen, Dokumentationsfelder und Prompt | Einrichtung des Commanders |
+| Zahlungen, Belege, SMS-Versand oder OCR-Schreibbetrieb | Jeweiliges Modul bzw. dessen Servereinrichtung |
 
 ## Einstellungen
 
-Modelle, Stufenzuordnung, Prompts und Dokumentationsfelder gehören zum Commander.
-Der Client erhält die verfügbaren Stufen **Basis**, **Gründlich** und
-**Sehr gründlich**. Bei nur einer verfügbaren Stufe entfällt die Auswahl.
-Der aktive Prompt ist unter **Technische Informationen** einsehbar.
+Drei Adressen erfüllen unterschiedliche Aufgaben. Die Beispiele enthalten fiktive Servernamen.
 
-Die Programmverknüpfung ohne Patientenaufruf öffnet die Clienteinstellungen.
-Hier werden T2med-Basis, Commander-Adresse, Zertifikatsoption und Mikrofon gewählt.
+**T2med mit FHIR-Pfad**
 
-| Plattform | Clientkonfiguration |
-| --- | --- |
-| Windows | `%LOCALAPPDATA%\kienzledoku record\config.toml` |
-| macOS | `~/Library/Application Support/Kienzledoku/config.toml` |
-| Linux | `$XDG_CONFIG_HOME/kienzledoku/config.toml`, sonst `~/.config/kienzledoku/config.toml` |
+`https://t2med.praxis.invalid:16567/aps/fhir/api/r4` · In Connect und für die Aufnahme zusätzlich in Record. Der CDN-Port `16570` wird in Connect separat angegeben.
+
+**Modulserver ohne Seitenpfad**
+
+`https://praxisserver.invalid:8445` · Unter **Connect → Befundwand** am Arbeitsplatz. Die Standardports für neue Dienste sind OCR `8443`, Datenpflege `8444`, Befundwand `8445` und SumUp `8446`.
+
+**Commander für die KI-Verarbeitung**
+
+`http://praxisserver.invalid:8185` · In den Record-Einstellungen. Ein reiner Arbeitsplatz für die Servermodule benötigt diese Adresse nicht.
+
+Connect verarbeitet den Aufruf `kienzledoku://` und wählt das freigegebene Modul. Bei einem lokalen Programm startet es den Modulstarter. Im Serverbetrieb übergibt es den Aufruf dem eingetragenen Dienst. OCR, Befundwand und SumUp öffnen anschließend eine Browsersitzung. Bei Datenpflege erscheint der Vorgang auf dem ausgewählten iPad.
+
+Der Dienst auf dem Server nutzt seinen dortigen Connect-Zugang zu T2med. Eine erfolgreiche Verbindung des Arbeitsplatzes zum Modulserver sagt daher noch nichts über die Verbindung **vom Server zu T2med** aus. Die Einstellungsseite von Connect kann nach dem Speichern geschlossen werden.
+
+## Konfigurationsdateien
+
+**Windows**
+
+- Connect für den Rechner · `%ProgramData%\KienzleDoku\kienzledoku.toml`
+- Record für das Benutzerkonto · `%LOCALAPPDATA%\kienzledoku record\config.toml`
+
+**macOS**
+
+- Connect für den Rechner · `/Library/Application Support/KienzleDoku/kienzledoku.toml`
+- Record für das Benutzerkonto · `~/Library/Application Support/Kienzledoku/config.toml`
+
+**Linux**
+
+- Connect für den Rechner · `/etc/kienzledoku/kienzledoku.toml`
+- Record für das Benutzerkonto · `$XDG_CONFIG_HOME/kienzledoku/config.toml` oder `~/.config/kienzledoku/config.toml`
+
+Der tatsächlich verwendete Systempfad steht oben in Connect. Änderungen erfordern Schreibrechte für den Konfigurationsordner. Bei [Datenpflege 1.0.2 mit Connect 2.1](connect.md#ipads-zuordnen-und-koppeln) kommt die Datei `datenpflege.key` hinzu. Bei [Datenpflege 1.1 mit Connect 2.2](connect.md#connect-22-mit-datenpflege-11) verwaltet der Server die iPad-Liste. Die Standardwahl bleibt auf dem Rechner.
+
+Bei **Über Connect** müssen FHIR-Ziel und CA-Dateipfad in Record zum systemweiten Eintrag passen. Prüfen Sie nach einem Benutzerwechsel die Einstellungen des angemeldeten Kontos. Nach einer Änderung des T2med-Ziels oder der CA starten Sie die betroffenen Dienste nach Abschluss laufender Vorgänge neu.
+
+### Grafische Verwaltung auf Linux ohne Desktop
+
+1. Melden Sie sich per SSH am Server an. Starten Sie mit Schreibrechten für die Systemkonfiguration `kienzleconnect --settings-headless`. Lassen Sie diese Sitzung offen. Das Terminal zeigt eine vertrauliche Adresse mit `127.0.0.1` und einem freien Port an.
+2. Öffnen Sie am Arbeitsplatz ein zweites Terminal. Ersetzen Sie im Beispiel **beide** Vorkommen von `49152` durch den angezeigten Port. Verwenden Sie Ihre eigene SSH-Kennung und den Namen Ihres Servers.
+
+   ```bash
+   ssh -N -L 127.0.0.1:49152:127.0.0.1:49152 admin@praxisserver
+   ```
+
+3. Öffnen Sie die vollständige Adresse aus dem ersten Terminal einschließlich des Teils hinter `#` im Browser am Arbeitsplatz. Die Prüfungen und Änderungen betreffen den Server. Geben Sie die Adresse nicht weiter.
+4. Speichern Sie die Einstellungen, wählen Sie **Schließen** und beenden Sie die Weiterleitung im zweiten Terminal mit `Strg+C`.
+
+### Umstieg von Connect 2.0
+
+Beenden Sie laufende Vorgänge und sichern Sie die gemeinsame `kienzledoku.toml`. Connect 2.1 liest die bisherige Datei beim Öffnen unverändert ein. Prüfen Sie die [Zuordnung zu Arbeitsplatz und Dienst](connect.md#welche-häkchen-brauche-ich). Der alte Modus `server` bezeichnet einen Arbeitsplatz mit HTTPS-Verbindung. `local` steht bei OCR und Befundwand mit Starter für einen lokalen Arbeitsplatz, sonst für einen Dienst.
+
+Bevor Sie getrennte Rollen speichern, aktualisieren Sie alle Connect-Programme und Dienste, die dieselbe Datei verwenden. Connect 2.0.x kann die neuen Rollentabellen nicht lesen. Starten Sie die Dienste danach neu. Für eine Rückkehr zu 2.0.x stellen Sie die passende frühere Konfiguration zusammen mit den damaligen Programmversionen wieder her.
+
+## Modellbetrieb
+
+Record sendet das Audiosignal an den eingerichteten Commander. Dieser koordiniert Whisper für die Spracherkennung, optional die Sprecherzuordnung und das Sprachmodell für den Dokumentationsentwurf.
+
+- **Seriell** lädt die benötigten Modelle nacheinander. Das spart Speicher und kann zwischen den Schritten zu Wartezeiten führen. Bei **Whisper auf Abruf** beginnt das Laden mit dem ersten Audioblock.
+- **Parallel geladen** hält mehrere Modelle gleichzeitig im Speicher. Die Verarbeitungsschritte eines Gesprächs folgen weiter aufeinander.
+- **Sprechertrennung** kann unabhängig davon immer geladen bleiben, zusammen mit Whisper geladen oder seriell zwischen Transkription und Zusammenfassung ausgeführt werden.
+
+Für Dokumentation und Sprechertrennung können weitere Commander zuständig sein. Beim ausgelagerten Sprachmodell gelten die Felder und der Prompt des Ziel-Commanders. In Record lässt sich der aktive Prompt unter **Technische Informationen** einsehen. Die verfügbaren Modelle und Qualitätsstufen hängen von der jeweiligen Servereinrichtung ab.
+
+![Serielle und parallele Modellbelegung bei der Verarbeitung eines Gesprächs](images/ki-ablauf.svg)
+
+[Modelle auswählen](installation.md#modelle-und-verbindungen) · [Benchmarks und Speicherbedarf](https://kienzledoku.de/benchmarks.html)
+
+### Spracherkennung und mehrsprachige Gespräche
 
 Die VAD- und Stilleschwellenwerte bleiben pro Client erhalten. VAD läuft lokal
 auf der CPU. Das Pegel-Gate verändert nur die ASR-Arbeitskopie und erhält die
-Zeitachse; das Originalaudio für die Sprecherzuordnung bleibt im RAM.
+Zeitachse. Das Originalaudio für die Sprecherzuordnung bleibt im RAM.
 
 Der Client liest den optionalen Eintrag `multilingual_prompt` aus
 `GET /v1/documentation/settings`. Ohne ihn bleibt die deutsche Verarbeitung
@@ -83,34 +120,26 @@ Authentifizierung für freie Textaufträge, Streaming und WAV-Transkription.
 
 ## Wenn etwas nicht funktioniert
 
-- **Kein Fenster beim Patientenaufruf:** T2med-URL und Commander-Erreichbarkeit prüfen. Während eines Serverupdates ist Commander vorübergehend nicht erreichbar. Beim beobachteten Mac-Stand kann dann die Fehlermeldung ausbleiben; nach abgeschlossenem Serverstart erneut aufrufen.
-- **KI-Dienst nicht bereit:** Commander-Adresse, Netzwerkzugang und Serverstatus prüfen. „Wird geladen“ oder „Standby“ kann bei seriellem Betrieb normal sein.
-- **VAD-Laufzeitfehler unter Windows:** Im neuen Setup werden benötigte Microsoft-C++-Laufzeiten automatisch geprüft und bei Bedarf eingerichtet. Vollständige Fehlermeldung und genaue Paketversion für die Diagnose verwenden.
-- **Leise Wörter fehlen oder erfundener Text erscheint:** Mikrofon und Stilleschwelle anhand der [Pegelhinweise](bedienung.md#mikrofon-und-pegel) einstellen, anschließend mit einem Testgespräch prüfen.
-- **Unklarer Schreibausgang:** Zuerst T2med kontrollieren, Übertragung nicht automatisch wiederholen.
+| Beobachtung | So grenzen Sie den Fehler ein |
+| --- | --- |
+| Beim T2med-Aufruf öffnet sich kein Fenster. | Prüfen Sie zuerst [Knopf und Modulaktion](t2med.md#wenn-der-aufruf-scheitert), dann Protokollzuordnung und Freigabe am Arbeitsplatz in [Connect](connect.md#fehlerhilfe). Bei Record auch eine noch offene Sitzung beachten. |
+| Das Probediktat gelingt, der Record-Knopf scheitert. | Das Probediktat verwendet keine Akte. Prüfen Sie **Einrichtung prüfen** in Connect, das T2med-Ziel und den CA-Pfad im angemeldeten Record-Konto. |
+| **KI-Dienste prüfen** meldet einen Fehler. | Commander-Adresse, optionalen Zugang und Erreichbarkeit vom Arbeitsplatz kontrollieren. Bei einer Aktualisierung das Ende des Serverstarts abwarten. **Wird geladen** oder **Standby** kann zum gewählten Modellbetrieb gehören. |
+| Das Servermodul öffnet sich, aber die Akte fehlt. | Prüfen Sie am Server dessen Dienstrolle, FHIR und CDN einschließlich Zertifikaten und zugelassenen Aufrufadressen. Anschließend die Zuordnung mit einer Testakte prüfen. |
+| Die lokale Spracherkennung meldet unter Windows einen VAD-Laufzeitfehler. | Prüfen Sie im Setup die Microsoft-Visual-C++-Laufzeit für x64 und die Meldung zur VAD-Prüfung. Bei erforderlichem Neustart anschließend das Setup erneut öffnen. |
+| Leise Wörter fehlen oder Text erscheint in Sprechpausen. | Eingabegerät und [Stilleschwelle](bedienung.md#mikrofon-und-pegel) mit einem kurzen Probediktat kontrollieren. |
+| Der Ausgang der Übernahme ist unklar. | [Zuerst die T2med-Akte prüfen](bedienung.md#übernahme-unklar-oder-fenster-noch-offen). Keine automatische Wiederholung veranlassen. |
 
 ## Technische Grenzen
 
-Audio, Transkript und Entwurf werden im aktuellen Installerstand nicht auf
-Datenträger geschrieben. Beim Schließen oder Absturz endet die offene Arbeit.
-Commander und Worker akzeptieren bis zu 256 MiB Audio je Anfrage; die begrenzte
-Commander-Warteschlange hat 512 MiB Nutzlastbudget. Diese Grenzen ersetzen keine
-praktische Speicherprüfung auf der eingesetzten Hardware.
+Im beschriebenen Record-Stand bleiben Aufnahme, Transkript und Entwurf während der Sitzung im Arbeitsspeicher. Eine lokale Wiederherstellung nach dem Schließen ist nicht vorgesehen. Die einzelne Audioanfrage an den Commander ist auf 256 MiB begrenzt, ein Aufnahmeabschnitt auf zwei Stunden. Die Warteschlange des Commanders hat standardmäßig 512 MiB für die Nutzdaten zur Verfügung. Die tatsächlich nutzbare Dauer hängt auch von Hardware, Modell und Auslastung ab.
 
-Record akzeptiert das konfigurierte HTTPS-FHIR-Ziel samt Host, Port und
-Basispfad. TLS wird standardmäßig geprüft. Commander-Verbindungen verwenden
-gegenwärtig HTTP im kontrollierten Praxisnetz; Zugangstoken sind optional.
-Keine öffentlichen Internetfreigaben aus dieser Beschreibung ableiten.
+Connect prüft HTTPS-Ziele und [Zertifikatsbindungen](connect.md#zertifikate-prüfen-und-erneuern). Die Commander-Verbindung verwendet im beschriebenen Aufbau HTTP im kontrollierten Praxisnetz. Ein optionaler Commander-Zugang ersetzt keine Transportverschlüsselung. Geben Sie diese Dienste nicht öffentlich im Internet frei.
 
-OAuth, API-Keys und Patientendaten gehören nicht in Fehlerberichte. Die fertigen
-Installer verwenden den privat kompilierten Hersteller-Key; öffentliche
-Quellcode-Builds ohne privaten Build-Eingang verwenden den Demo-Key.
-[Sicherheitsmeldungen](../SECURITY.md)
+Die Installer mit privater Einbindung verwenden den Hersteller-Key. Quellcode-Builds ohne diese Einbindung verwenden den Demo-Key. Geben Sie bei einer [vertraulichen Fehlermeldung](../SECURITY.md#schwachstellen-vertraulich-melden) die Versionen und den betroffenen Arbeitsschritt an und verwenden Sie ausschließlich fiktive Daten.
 
 ## Entwicklung
 
-Der bisherige Quellcode und seine Tests bleiben erhalten. Tests passend zum
-jeweils ausgecheckten Stand ausführen; diese Dokumentationsänderung veröffentlicht
-keinen neuen Programmstand. Hinweise: [Beitragen](../CONTRIBUTING.md),
-[Release-Checkliste](../RELEASE-CHECKLIST.md),
-[Commander-Integrationsnachweis](commander-integration-2026-11-10.md).
+Die Anleitung beschreibt die Installationspakete. Der im Repository sichtbare Quellstand kann vom Inhalt eines Pakets abweichen.
+
+[Beitragen](../CONTRIBUTING.md) · [Release-Checkliste](../RELEASE-CHECKLIST.md) · [Commander-Integrationsnachweis](commander-integration-2026-11-10.md) · [Historische README](archiv/readme-vor-2026-11-15.md)

@@ -1,53 +1,59 @@
-# Aufnahme, Prüfung und Übernahme
+# Record bedienen
 
-[Zur Übersicht](../README.md) · [T2med einrichten](../README.md#t2med-einrichten-und-verwenden)
+[Übersicht](../README.md) · [Connect einrichten](connect.md#arztzimmer-mit-record-und-befundwand) · [Record-Knopf in T2med](t2med.md#record)
 
 ## Probediktat ohne T2med
 
-Öffnen Sie KienzleDoku über das Anwendungsmenü oder am Mac über **Programme → KienzleDoku**. Speichern Sie in den Einstellungen die Adresse Ihres Commanders. Wählen Sie **Testpatient öffnen**, starten Sie die Aufnahme und stoppen Sie sie nach einem kurzen Diktat. Der Commander liefert Transkript und Dokumentationsentwurf für die fiktive Akte. Eine Übergabe an T2med ist in dieser Sitzung gesperrt.
+Mit einem Mikrofon und einem erreichbaren Commander können Sie Aufnahme und Dokumentation ausprobieren. Verwenden Sie für die Probe frei erfundene Angaben.
+
+1. Öffnen Sie **KienzleDoku record** über das Anwendungsmenü oder auf dem Mac unter **Programme** (in 1.9.2 heißt die App **KienzleDoku**). Ohne Patientenaufruf öffnet sich die Einstellungsseite.
+2. Geben Sie die **Commander-Adresse** und bei Bedarf den Commander-Zugang ein. Wählen Sie **Speichern** und dann **KI-Dienste prüfen**. Für diesen Test kann die T2med-Adresse auf dem Vorgabewert bleiben.
+3. Über **Mikrofone anzeigen** wählen Sie das Eingabegerät aus. Mit **Mikrofon 3 Sekunden testen** prüfen Sie das Signal. Speichern Sie die Auswahl, bevor Sie **Testpatient öffnen** wählen.
+4. Achten Sie im neuen Fenster auf den Hinweis **Testpatient**. Wählen Sie **Aufnahme starten**, sprechen Sie einige Sätze und wählen Sie **Aufnahme stoppen**. Warten Sie auf Transkript und Entwurf.
+
+In der Testsitzung ist die Übernahme nach T2med gesperrt. Sie können den Text bearbeiten, neu zusammenfassen und das Fenster anschließend schließen. Ein erfolgreiches Probediktat bestätigt noch keine Verbindung zu T2med.
 
 ## Aufnahme mit einer T2med-Akte
 
-1. Patientenakte in T2med öffnen und KienzleDoku über den eingerichteten Knopf starten.
-2. **Patientennamen prüfen.** Die Mikrofonaufnahme beginnt beim Aufruf.
-3. Aufnahme stoppen. Transkript und Dokumentationsentwurf vollständig prüfen und bearbeiten.
-4. Bei Bedarf **Aufnahme fortsetzen** oder das bearbeitete Sprechertranskript **neu zusammenfassen**.
-5. Erst **In T2med übernehmen** schreibt die geprüfte Dokumentation in die Patientenakte.
+1. Öffnen Sie die richtige Akte in T2med und drücken Sie den [Record-Knopf](t2med.md#record), sobald Sie zur Aufnahme bereit sind. **Beim Aufruf aus T2med beginnt die Aufnahme automatisch.**
+2. Prüfen Sie den angezeigten Namen und das Geburtsdatum. Bei einer Abweichung die Aufnahme stoppen und die Zuordnung klären. Übernehmen Sie in diesem Fall keinen Text.
+3. Wählen Sie **Aufnahme stoppen**. Record schließt die Spracherkennung ab, ordnet bei aktivierter Sprechertrennung die Stimmen zu und erstellt einen Entwurf.
+4. Vergleichen Sie **Diarisiertes Gespräch** und **LLM-Dokumentation** mit dem Gespräch. Prüfen Sie besonders Verneinungen, Zahlen, Zuordnungen zu Sprechern und nicht erwähnte Angaben. Korrigieren Sie die Dokumentationsfelder direkt.
+5. Prüfen Sie unter **T2med-Ausgabe konfigurieren** die Ausgabeform. Bei **Strukturierte Einträge** gehen die Inhalte in die eingerichteten Felder. Bei **Ein gemeinsamer Freitext-Eintrag** wählen Sie das gewünschte Kürzel für den Einzelblock.
+6. Bestätigen Sie nach der abschließenden ärztlichen Prüfung das Häkchen unter dem Entwurf. Erst dann wird **In T2med übernehmen** aktiv. Mit diesem Knopf veranlassen Sie die Übertragung.
 
-Der Installer legt die Dokumentationsfelder fest: Anamnese, Befund, EKG,
-Sonografie, Therapie, Prozedere und Notiz. Alternativ ist ein gemeinsamer
-Freitext-Eintrag möglich. Ohne passende Gesprächsinformation bleibt ein Feld leer.
+### Etwas ergänzen oder neu formulieren lassen
 
-**Fenster schließen und verwerfen** verwirft die offene Arbeit. Aufnahme,
-Transkript und Entwurf bleiben nur im Arbeitsspeicher; es gibt in diesem
-Installerstand keine lokale Wiederherstellung. Nur technische Einstellungen
-werden gespeichert. Ein zweiter Patientenaufruf ersetzt ein offenes Fenster nicht.
+| Situation | Vorgehen |
+| --- | --- |
+| Ein einzelnes Wort im Entwurf ist falsch. | Korrigieren Sie es direkt unter **LLM-Dokumentation** und prüfen Sie die übrigen Felder. |
+| Im Gespräch fehlt ein Satz oder die Sprecher sind vertauscht. | Korrigieren Sie den Text unter **Diarisiertes Gespräch** und wählen Sie **Neu zusammenfassen**. Änderungen am Gespräch erscheinen erst durch die neue Zusammenfassung im Entwurf. |
+| Sie möchten eine andere Modellfassung vergleichen. | Wählen Sie unter **Verarbeitung** ein anderes verfügbares Modell und dann **Neu zusammenfassen**. Bei einer einzigen Option gibt es keine Auswahlliste. |
+| Sie möchten noch etwas aufnehmen. | Wählen Sie **Aufnahme fortsetzen** und stoppen Sie nach dem Nachtrag erneut. |
 
-Bei unklarem Ausgang einer Übernahme zuerst in T2med prüfen, ob die Dokumentation
-bereits vorhanden ist. Eine möglicherweise erfolgreiche Übertragung niemals
-ungeprüft wiederholen.
+Eine neue Zusammenfassung erzeugt einen neuen Entwurf. Frühere manuelle Korrekturen können dadurch verloren gehen. Nach **Aufnahme fortsetzen** oder **Neu zusammenfassen** ist das Prüfhäkchen wieder leer. Prüfen Sie die neue Fassung vor der Bestätigung vollständig.
+
+### Übernahme unklar oder Fenster noch offen
+
+Bei **Schreibausgang unklar** zuerst in der zugehörigen T2med-Akte nachsehen. Ist der Eintrag vorhanden, beenden Sie den Vorgang ohne erneute Übernahme. Nur wenn sicher kein Eintrag angelegt wurde, bestätigen Sie dies in Record und prüfen den Entwurf vor einer Wiederholung erneut. Bei Zweifeln die Übertragung gesperrt lassen.
+
+**Fenster schließen und verwerfen** löscht die offene Arbeit in Record. Es gibt keine lokale Wiederherstellung des Entwurfs nach dem Schließen oder einem Absturz. Ein zweiter Patientenaufruf ersetzt die laufende Sitzung nicht. Schließen Sie die bisherige Arbeit ab und rufen Sie den nächsten Patienten erneut aus T2med auf.
 
 ## Mikrofon und Pegel
 
-Während einer Aufnahme **Aufnahme-Einstellungen** öffnen. Der Eingangspegel zeigt
-das ungefilterte Mikrofonsignal; ein Ausschlag kann daher auch unterhalb der
-Stilleschwelle sichtbar sein.
+Öffnen Sie während einer Aufnahme **Aufnahme-Einstellungen**. Der Balken zeigt das ungefilterte Mikrofonsignal. Auch wenn der Balken ausschlägt, kann ein Ton unterhalb der eingestellten Schwelle liegen.
 
-Bitte die Stilleschwelle so einstellen, dass auch leise Sprache erkannt wird.
-Eine zu empfindliche Einstellung kann Halluzinationen bei der Texterkennung
-begünstigen – also Text, der gar nicht gesprochen wurde. Die Schwelle soll über
-dem Hintergrundpegel und unter leiser Sprache liegen; −60 dBFS ist empfindlicher
-als −40 dBFS. VAD prüft zusätzlich auf Sprache. Die Stilleschwelle bleibt auch
-bei ausgeschaltetem VAD wirksam.
+![Eingangspegel und Griff zum Verschieben der Stilleschwelle während einer Aufnahme](images/pegel.png)
 
-![Stilleschwelle und Eingangspegel](images/pegel.png)
+1. Bleiben Sie kurz still und beobachten Sie die Höhe der Raumgeräusche.
+2. Sprechen Sie so leise wie im Gespräch mit einem Patienten. Verschieben Sie den Griff zwischen den Hintergrundpegel und den Pegel leiser Sprache.
+3. Testen Sie ein paar Sätze. Fehlen leise Wörter, schieben Sie die Schwelle zu negativeren Werten. Erscheint in Pausen erfundener Text, erhöhen Sie die Schwelle vorsichtig.
 
-Vorgabe bei Erstinstallation: VAD an, −50 dBFS. Änderungen gelten für die kommende
-Verarbeitung und werden für diesen Client gespeichert. Die Mikrofonlautstärke
-wird dadurch nicht verändert. Kurze Randbereiche schützen Wortanfänge und -enden;
-Pausen bleiben zeitlich erhalten.
+**−60 dBFS ist empfindlicher als −40 dBFS.** Bei der Ersteinrichtung sind −50 dBFS und **Sprache erkennen (VAD)** voreingestellt. VAD prüft zusätzlich, ob Sprache vorliegt. Die Stilleschwelle wirkt auch bei ausgeschaltetem VAD. Änderungen werden für diesen Client gespeichert und gelten ab dem nächsten Audioblock. Die Mikrofonlautstärke bleibt gleich.
 
 ## Mehrsprachige Gespräche
+
+Für diese Funktion brauchen Sie Record und einen Commander mit mehrsprachiger Vorlage, wie in den aktuellen Paketen für alle drei Plattformen.
 
 In der Titelleiste schaltet **Mehrsprachig** (Globus) die Spracherkennung
 für das aktuelle Fenster um. Die Änderung wirkt ab dem nächsten verarbeiteten
@@ -92,15 +98,8 @@ Das Ausschalten des Globus stellt neue Audioabschnitte wieder auf Deutsch.
 
 ## Längere Gespräche
 
-Ein Aufnahmeabschnitt ist auf zwei Stunden begrenzt und wird dann abgeschlossen.
-Anschließend kann die Aufnahme fortgesetzt werden. Der Speicherbedarf hängt von
-Länge, Hardware und Modellen ab; eine zweistündige Verarbeitung wurde nicht auf
-jeder Plattform praktisch geprüft. Erkannter Text bleibt bei fehlgeschlagener
-Sprecherzuordnung im offenen Fenster bearbeitbar.
+Ein Aufnahmeabschnitt endet spätestens nach zwei Stunden. Warten Sie das Ende der Verarbeitung ab und wählen Sie bei Bedarf **Aufnahme fortsetzen**. Eine Markierung trennt die Abschnitte im Gespräch. Die Sprecherkennungen können sich zwischen den Abschnitten ändern. Die Markierung wird nicht als Befund übernommen.
 
-Beim Fortsetzen erscheint eine Abschnittsmarkierung; Sprecherkennungen können
-sich zwischen Abschnitten unterscheiden. Die Markierung wird nicht als
-medizinischer Befund übernommen.
+Der Speicherbedarf hängt von Länge, Hardware und Modellen ab. Lange Aufnahmen wurden nicht auf jeder Plattform über die volle Dauer erprobt. Falls die Sprecherzuordnung fehlschlägt, bleibt erkannter Text im offenen Fenster bearbeitbar.
 
-[Erstvorstellung KienzleDoku](https://www.youtube.com/watch?v=6l1U047NSwg)
-· [Technik und Fehlerhilfe](technik.md)
+[Fehlerhilfe zu Record und Commander](technik.md#wenn-etwas-nicht-funktioniert) · [Fehlerhilfe zu Connect](connect.md#fehlerhilfe) · [Video zur Erstvorstellung](https://www.youtube.com/watch?v=6l1U047NSwg)
