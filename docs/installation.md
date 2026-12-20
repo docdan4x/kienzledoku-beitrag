@@ -1,53 +1,67 @@
-# Installation
+# KienzleDoku installieren
 
-[Zur Übersicht](../README.md) · [T2med einrichten](../README.md#t2med-einrichten-und-verwenden)
+[Übersicht](../README.md) · [Windows](#windows) · [macOS](#macos) · [Linux](#linux) · [Updates und Entfernung](#aktualisieren-und-deinstallieren)
 
-KienzleDoku 1.9.2 umfasst den **Client** für die Aufnahme am Arbeitsplatz und den **Commander** für die KI-Verarbeitung. Mehrere Arbeitsplätze können denselben Commander im Praxisnetz verwenden. Für die Übergabe an eine echte Akte richten Sie T2med ein. Für ein Probediktat genügt **Testpatient öffnen** in den Record-Einstellungen.
+Wählen Sie unter [Download und Installation](../README.md#download-und-installation) das Paket für Ihr Betriebssystem. Prüfen Sie vor dem Öffnen Herkunft, Version und SHA-256-Prüfsumme. Sichern Sie vor einem Update die bisherige Konfiguration. Systemkomponenten, Laufzeiten und Modelle können beim Einrichten Internetzugang erfordern.
 
-[Installationspakete für alle Plattformen](https://github.com/thomaskien/kienzledoku/releases/tag/v1.9.2) · [SHA-256-Prüfsummen](https://github.com/thomaskien/kienzledoku/releases/download/v1.9.2/SHA256SUMS)
+- **Linux 2.1.1** enthält die Modulverwaltung und Connect 2.1.0.
+- **Windows und macOS 1.9.2** bieten Record und den optionalen Commander. Folgen Sie dem Abschnitt für Ihr System. Die zusätzlichen Abschnitte mit der Kennzeichnung **Vorschau** gelten nur für die dort genannten neueren Testversionen.
 
-## Hugging-Face-Token einrichten
+## Was braucht dieser Rechner?
 
-Der KI-Server benötigt für den Download geschützter Modelle einen Hugging-Face-Zugang,
-insbesondere für die **Sprechertrennung mit pyannote Community-1**. Ein reiner Client
-an einem bereits eingerichteten Server benötigt dafür keinen eigenen Token. Unter Windows können Sie vollständige lokale Modelle oder ein vollständiges Modellarchiv für die Sprechertrennung auch ohne Token verwenden.
+Die Tabelle hilft bei der Modulauswahl im Linux-Installer und in der Vorschau für Windows und macOS. Auf dem Mac können Sie als Server den Commander einrichten. Für zentrale Fachmodule verwenden Sie dort die Adresse des jeweiligen Praxisdienstes.
 
-1. Bei [Hugging Face](https://huggingface.co/join) ein Konto erstellen oder anmelden.
-2. Die [Modellseite von pyannote Community-1](https://huggingface.co/pyannote/speaker-diarization-community-1) öffnen, die angezeigten Bedingungen lesen und akzeptieren. Die abgefragten Angaben ausfüllen und die Zugriffsfreigabe abwarten. **Token und Modellfreigabe müssen zum selben Konto gehören.**
-3. Unter [Settings → Access Tokens](https://huggingface.co/settings/tokens) auf **New token** klicken. Als Namen beispielsweise `KienzleDoku` und als Typ **Read** wählen. Schreibrechte sind für den Download nicht erforderlich. Alternativ ist ein **Fine-grained**-Token mit Lesezugriff auf die benötigten, freigeschalteten Modell-Repositories möglich. [Token-Typen bei Hugging Face](https://huggingface.co/docs/hub/security-tokens).
-4. Den erzeugten Token kopieren; er beginnt mit `hf_`. Im grafischen Installer unter **Sprache → Hugging-Face-Token** einfügen und die Installation fortsetzen. Der Linux-Installer fragt nach dem **Hugging-Face-Read-Token**: Die Eingabe bleibt unsichtbar, auch beim Einfügen; anschließend Enter drücken.
+| Einsatzort | Auswahl im Installer |
+| --- | --- |
+| Arztzimmer mit bereits vorhandenem KI-Server | Arbeitsplatz mit Connect und Record. |
+| Anmeldung mit zentraler Datenpflege und SumUp | Arbeitsplatz mit Connect und den beiden Serververbindungen. |
+| Praxisserver für OCR und Befundwand | Nur die beiden Serverdienste mit Connect. |
+| Rechner für die KI-Verarbeitung | Commander mit passenden Modellen. |
+| Arbeitsplatz, auf dem zugleich ein Dienst läuft | Arbeitsplatz und Server, jeweils mit den benötigten Modulen. |
 
-**Falls der Download scheitert:** Modellseite mit demselben Konto öffnen und prüfen,
-ob der Zugriff freigegeben ist. Danach Token, Leserechte und vollständiges Einfügen
-prüfen. Ein Token allein ersetzt die Modellfreigabe nicht. Bei weiteren geschützten
-Modellen gelten die Bedingungen auf deren jeweiliger Modellseite.
-[Hilfe zu Modellfreigaben](https://huggingface.co/docs/hub/models-gated).
+Für T2med benötigen Sie die FHIR-Adresse und den CDN-Port. Für jedes Servermodul brauchen Sie die HTTPS-Adresse mit Port. Bei Datenpflege 1.0.2 kommen Arbeitsplatzkennung, Schlüsseldatei und iPad-Kennungen hinzu. Für Record benötigen Sie außerdem ein Mikrofon und die Commander-Adresse. Bei aktiviertem Zugriffsschutz halten Sie den Commander-Token bereit.
 
-Den Token wie ein Passwort behandeln und nicht in Screenshots oder Fehlermeldungen
-veröffentlichen. Vorhandene Tokens können bei Updates wiederverwendet werden.
-Die Modellverarbeitung läuft nach dem Download auf der eigenen Hardware.
+Installieren Sie zuerst die noch fehlenden Dienste. Notieren Sie die vom Arbeitsplatz aus erreichbaren Adressen. Wenn Sie nur vorhandene Dienste nutzen, können Sie direkt mit dem Arbeitsplatz beginnen. Wählen Sie den Commander für die lokale KI-Verarbeitung. Prüfen Sie beim kombinierten Betrieb die [beiden Rollen in Connect](connect.md#welche-häkchen-brauche-ich).
 
 ## Windows
 
-**Client:** Windows 10/11 x64 und ein Mikrofon. Python und Audio-Laufzeit sind im
-Setup enthalten. Fehlende WebView2- und Microsoft-Visual-C++-Laufzeiten richtet
-der neue Installer bei Bedarf ein; dafür kann eine Administratorfreigabe nötig sein.
+### Windows 1.9.2
 
-**Eigener KI-Server:** Windows 11 x64, unterstützte NVIDIA-GPU ab 4 GB VRAM,
+**Client.** Windows 10/11 x64 und ein Mikrofon. Python und Audio-Laufzeit sind im
+Setup enthalten. Fehlende WebView2- und Microsoft-Visual-C++-Laufzeiten richtet
+das Setup bei Bedarf ein. Dafür kann eine Administratorfreigabe nötig sein.
+
+**Eigener KI-Server.** Windows 11 x64, unterstützte NVIDIA-GPU ab 4 GB VRAM,
 passender NVIDIA-Treiber und aktivierte CPU-Virtualisierung. WSL/Ubuntu und
 benötigte Linux-Komponenten werden eingerichtet. Für diesen Schritt sind
 Administratorrechte und gegebenenfalls ein Neustart erforderlich. RAM und
 freier Speicherplatz richten sich nach den gewählten Modellen.
 
-1. Die Windows-x64-Setup-Datei aus den [Releases](https://github.com/thomaskien/kienzledoku/releases) laden und starten.
+1. Die [Setup-Datei für Windows 1.9.2](https://github.com/thomaskien/kienzledoku/releases/download/v1.9.2/kienzledoku-1.9.2-windows-x64-setup.exe) laden und starten.
 2. Client, Server oder beides wählen. Den Assistenten bis zur Zusammenfassung durchgehen.
 3. Installation starten und bis zur abschließenden Prüfung warten.
-4. Bei Clientinstallation die angezeigte Adresse in [T2med einrichten](../README.md#t2med-einrichten-und-verwenden).
+4. Am Arbeitsplatz den Commander eintragen, ein [Probediktat](bedienung.md#probediktat-ohne-t2med) durchführen und die [Record-Vorlage für 1.9.2](t2med.md#record) in T2med einrichten.
 
 [Unter Windows installieren](https://www.youtube.com/watch?v=RlPRxwvj6ks)
 · [GPU-Unlock unter Windows](https://www.youtube.com/watch?v=k0Zndclce9A)
 
+### Vorschau auf Windows 2.1.6
+
+**Arbeitsplatz.** Windows 10 oder 11 x64. Für Record benötigen Sie ein Mikrofon. Das Setup enthält Python und die Audio-Laufzeit. Fehlende WebView2- oder Visual-C++-Laufzeiten richtet es bei Bedarf ein. Ein reiner Arbeitsplatz benötigt weder WSL2 noch eine lokale KI-Grafikkarte.
+
+**Server.** Für lokale Dienste benötigen Sie aktivierte CPU-Virtualisierung, ein lokales beschreibbares Laufwerk, Administratorrechte und WSL2. Lokale Fachmodule setzen Windows 11 ab 22H2 mit aktuellem WSL2 und gespiegeltem Netzwerk voraus. Für einen eigenen Commander benötigen Sie außerdem eine geeignete NVIDIA-GPU ab 4 GiB Grafikspeicher und ausreichend Arbeitsspeicher für Windows und die gewählten Modelle.
+
+1. Starten Sie das Setup im normalen Windows-Konto des Arbeitsplatzes. Wählen Sie **Arbeitsplatz**, **Praxisserver**, **KI-Server** oder eine Kombination und prüfen Sie die vorausgewählten Module.
+2. Wählen Sie für lokale Dienste die IPv4-Adresse im Praxisnetz. Tragen Sie für entfernte Dienste deren HTTPS-Adressen ein. Bei T2med genügt der Servername oder die IP-Adresse. Prüfen Sie die ergänzte FHIR-Adresse und den CDN-Port.
+3. Wählen Sie **FHIR und CDN prüfen** und gleichen Sie die [Zertifikate](connect.md#zertifikate-prüfen-und-erneuern) ab. Ein reiner Commander benötigt keine T2med-Verbindung.
+4. Wählen Sie bei einem eigenen Commander Modelle und Dokumentationsfelder. Prüfen Sie die Zusammenfassung, wählen Sie **Installieren** und bestätigen Sie die administrativen Schritte. Nach einem erforderlichen Neustart öffnen Sie dieselbe Setup-Datei und wählen **Letzte Auswahl wiederaufnehmen**.
+5. Öffnen Sie am Arbeitsplatz **KienzleDoku Connect** über das Startmenü. Die Modulverwaltung finden Sie dort ebenfalls. Fahren Sie mit der [Funktionsprüfung](#funktion-prüfen) fort.
+
+**Serverbereitschaft prüfen.** Der Dienst `KienzleDoku` startet beim Hochfahren unter dem lokalen Konto `KDService`. **Wird ausgeführt** zeigt den laufenden Dienstprozess. Erst `Ready=true` in `Logs\service.json` bestätigt die Bereitschaft der ausgewählten Dienste. Prüfen Sie bei Fehlern `Logs\installation.log` und `Logs\service.log` im Installationsordner, standardmäßig `C:\kienzledoku`.
+
 ## macOS
+
+Die folgenden Schritte gelten für die beiden **DMGs der Version 1.9.2**.
 
 | Was soll dieser Mac tun? | Paket und Voraussetzungen |
 | --- | --- |
@@ -59,14 +73,14 @@ freier Speicherplatz richten sich nach den gewählten Modellen.
 Beide Pakete verwenden ein **extern installiertes CPython 3.12** für den Prozessor des Mac. Lassen Sie Python installiert, solange Sie KienzleDoku verwenden.
 
 - **Mit Homebrew** installieren Sie die gepflegte 3.12-Reihe im Terminal mit `brew install python@3.12`. Eine vorhandene Homebrew-Installation dieser Version aktualisieren Sie mit `brew upgrade python@3.12`. [Homebrew-Formel](https://formulae.brew.sh/formula/python@3.12)
-- **Mit grafischem Installer** wählen Sie bei Python.org **macOS 64-bit universal2 installer** und öffnen die geladene `.pkg` per Doppelklick. Dieser Installer ist Version 3.12.10. Spätere Sicherheitskorrekturen der 3.12-Reihe sind darin nicht enthalten. [Python.org-Download](https://www.python.org/downloads/release/python-31210/)
+- **Mit grafischem Installer** wählen Sie auf [Python.org](https://www.python.org/downloads/macos/) eine passende 3.12-Installation für Ihren Mac. Prüfen Sie vorab, welchen Stand der Installer enthält.
 
 ### Arbeitsplatz einrichten
 
 1. Öffnen Sie das passende DMG und ziehen Sie **KienzleDoku.app** nach **Programme**. Alternativ können Sie den Programme-Ordner Ihres Benutzers verwenden.
 2. Starten Sie die kopierte App. Beim ersten Start tragen Sie die Commander-Adresse und gegebenenfalls den Commander-Zugang ein. Für den Praxisbetrieb geben Sie auch die T2med-Verbindung an. Vorhandene Arbeitsplatz-Einstellungen übernimmt die App.
 3. Speichern Sie die Einrichtung. Öffnen Sie die App ohne Patientenaufruf, um zu den Einstellungen zu gelangen. Wählen Sie **Testpatient öffnen**, starten Sie ein kurzes Diktat und erlauben Sie bei der ersten Aufnahme den Mikrofonzugriff. Nach dem Stoppen erscheinen Transkript und Dokumentationsentwurf. In der Testsitzung sind T2med-Aktionen gesperrt.
-4. Für echte Akten hinterlegen Sie den zur Betriebsart passenden Aufruf in T2med. **KienzleDoku.app** verarbeitet sowohl Record- als auch Connect-Aufrufe. Öffnet sich noch ein alter Starter, beenden Sie die App und starten Sie sie bei gedrückter **Wahltaste (⌥)**. Ab macOS 12 können Sie **Zuordnen** wählen. [T2med einrichten](../README.md#t2med-einrichten-und-verwenden)
+4. Für echte Akten hinterlegen Sie die [Record-Vorlage für 1.9.2](t2med.md#record) in T2med. **KienzleDoku.app** verarbeitet sowohl Record- als auch Connect-Aufrufe. Öffnet sich noch ein alter Starter, beenden Sie die App und starten Sie sie bei gedrückter **Wahltaste (⌥)**. Ab macOS 12 können Sie **Zuordnen** wählen. [T2med einrichten](../README.md#t2med-einrichten-und-verwenden)
 
 ### Commander auf Apple Silicon einrichten
 
@@ -85,36 +99,44 @@ Schließen Sie laufende Aufnahmen und beenden Sie die Client-App. Kopieren Sie b
 
 Zum Entfernen des Clients wählen Sie in seinen Einstellungen **Client deinstallieren …**. Prüfen Sie den angezeigten Installationsort und bestätigen Sie das Verschieben in den Papierkorb. Sie können dabei zusätzlich Client-Einstellungen und den gespeicherten Commander-Zugang entfernen. Die Deinstallation des lokalen Commanders und die Auswahl seiner Modelldaten erfolgen im Commander-Installer.
 
+### Vorschau auf macOS 2.1.5
+
+Dieses DMG erkennen Sie an **KienzleDoku Installer.app**. Record, Diktat, SMS und die lokale Befundwand benötigen [CPython 3.12](#python-312-installieren). Für reine Serververbindungen zu OCR, Befundwand, SumUp oder Datenpflege genügt Connect mit einem Browser.
+
+1. Öffnen Sie **KienzleDoku Installer.app** direkt im DMG mit einem Administratorkonto. Der Assistent kopiert die gewählten Apps selbst nach **Programme**.
+2. Wählen Sie für Record und Connect **Lokal einrichten**. Für ein entferntes Modul wählen Sie **Server verwenden** und geben die HTTPS-Adresse mit Port an. **Beibehalten** lässt die bisherige Einrichtung unverändert. Für einen eigenen Commander öffnen Sie im Paket mit Serverkomponente **Einrichten oder entfernen …**.
+3. Tragen Sie den T2med-Server ein. Prüfen Sie FHIR-Adresse, CDN-Port und die [Zertifikate](connect.md#zertifikate-prüfen-und-erneuern). Kontrollieren Sie den Plan vor der Bestätigung.
+4. Bestätigen Sie bei Bedarf die Zuordnung von `kienzledoku://` zu **KienzleDoku Connect.app**. Öffnen Sie **KienzleDoku record.app** zum [Probediktat](bedienung.md#probediktat-ohne-t2med). Kontrollieren Sie bei mehreren Benutzerkonten die Zuordnung und die Record-Einstellungen in jedem Konto.
+
+![Mac-Installer 2.1.5 mit lokaler Einrichtung für Connect und Record und Serververbindung für OCR](images/modulverwaltung-macos.png)
+
+Beim Wechsel auf die separate Record-App sichert der Installer die ersetzte `KienzleDoku.app` im Papierkorb. Öffnen Sie für spätere Änderungen den Installer im DMG erneut. **Deaktivieren** erhält die Einstellungen. **Entfernen** löscht die lokale Zuordnung und gegebenenfalls die lokale App. Ein entfernter Serverdienst läuft weiter.
+
+**Zusätzliche Voraussetzungen je nach Auswahl**
+
+- Die lokale **Befundwand** benötigt Poppler, etwa über `brew install poppler`.
+- Die lokale **OCR** benötigt Apple Silicon und Homebrew unter `/opt/homebrew`. Installieren Sie die Werkzeuge mit `brew install python@3.13 poppler ocrmypdf tesseract-lang qpdf unpaper`. Für einen reinen Lesetest entfernen Sie bei der Neueinrichtung das Häkchen für den Schreibbetrieb.
+- **SMS** benötigt bei lokalem Versand zusätzlich PHP ab 8.1 mit curl, OpenSSL, mbstring, SimpleXML und PDO-SQLite. Konfigurieren Sie den Versandweg in SMS.
+- **Diktat** verwendet die Record-Laufzeit. Prüfen Sie Mikrofonzugriff, Bedienungshilfen und Tastenkürzel.
+
+### RAM-Planung auf Apple Silicon
+
+Der Assistent berücksichtigt, welche Modelle in der speicherintensivsten Phase gleichzeitig geladen sind. Für macOS, weitere Programme und freie Reserve rechnet er mit 8 GiB. Ein weiteres heruntergeladenes Modell belegt erst beim Laden Arbeitsspeicher. Beachten Sie die Hinweise zur gewählten Kombination und testen Sie bei knappen Reserven zunächst den seriellen Betrieb.
+
 ## Linux
 
-**Linux-Installer:** Sie wählen die GPU für Whisper, pyannote und das LLM getrennt.
-Large v3 und Large v3 Turbo stehen beide mit INT8/FP32 zur Wahl. Der Installer
-zeigt auch Modelle, deren gemessene Prozessspitze den physischen VRAM der gewählten
-Karte übersteigt. Für Kombinationen verwenden Sie den [VRAM-Rechner](https://kienzledoku.de/benchmarks.html#vram).
-Bei einem Update dient die bisherige GPU als Vorgabe für die lokalen Komponenten.
-Die bestätigte Zuordnung wird anhand der GPU-UUID gespeichert. [Linux-Paketanleitung](../linux/README.md)
+Die Anleitung für **Linux 2.1.1** gilt für **Ubuntu 24.04 oder 26.04 LTS auf x86_64**. Für einen Arbeitsplatz oder eine kombinierte Installation öffnen Sie das Terminal als angemeldeter Desktopbenutzer. Der Installer fordert bei Systemschritten `sudo` an. Bei einem reinen Server ist der Start als root möglich.
 
-Vorgesehen für **Ubuntu 24.04 oder 26.04 LTS x86_64**. Der lokale KI-Server benötigt eine
-unterstützte NVIDIA-GPU mit Compute Capability 7.5 oder neuer (z. B. GTX 1650, RTX 20) mit mindestens 4 GiB VRAM und 20 GiB RAM,
-einen funktionierenden NVIDIA-Treiber ab Version 580 sowie Speicherplatz für die ausgewählten
-Modelle. Der Client benötigt eine Desktop-Sitzung und ein Mikrofon. Der
-Download-Starter benötigt `bash`, `wget` und `python3`.
+Für den lokalen Commander planen Sie mindestens 20 GiB RAM, eine unterstützte NVIDIA-GPU ab Turing mit mindestens 4 GiB Grafikspeicher, einen geeigneten Treiber und Speicherplatz für die gewählten Modelle ein. Für einen Arbeitsplatz mit entfernten Diensten entfällt die lokale KI-Einrichtung.
 
 ### Server mit einem kurzen Aufruf installieren
+
+Für einen **KI-Server mit Commander** können Sie den Starter verwenden. Als root lässt sich der Starter ausschließlich mit `--components server` aufrufen. Er sucht das neueste regulär veröffentlichte Linux-Paket und prüft das Archiv mit der Prüfsummendatei aus demselben Release. Für eine bestimmte Version oder die Auswahl einzelner Fachdienste verwenden Sie das [heruntergeladene Paket](#bereits-heruntergeladenes-paket).
 
 ```bash
 wget -O install_linux.sh https://kienzledoku.de/install_linux.sh && \
 bash install_linux.sh --components server
 ```
-
-Der Starter ermittelt die neueste veröffentlichte, nicht als Vorabversion
-markierte Linux-Ausgabe. Er lädt das fertige Archiv und die zugehörige
-SHA-256-Datei, prüft beide, entpackt in ein eigenes temporäres Verzeichnis und
-startet den enthaltenen Installer. Bei fehlendem Paket, Downloadfehler oder
-abweichender Prüfsumme endet er vor der Installation.
-
-Die verwendeten Dateien stammen aus demselben Release; eine reine Windows-Ausgabe
-verändert die Auswahl des Linux-Pakets nicht.
 
 ### Client mit einem kurzen Aufruf installieren
 
@@ -125,98 +147,101 @@ wget -O install_linux.sh https://kienzledoku.de/install_linux.sh && \
 bash install_linux.sh --components client
 ```
 
-Der Client benötigt die Adresse des vorhandenen KI-Servers und die T2med-Anbindung.
-Auch dieser Aufruf wartet auf ein freigegebenes Linux-Paket. Nicht als root starten.
-
-### Weitere Komponentenauswahl
-
-Ohne Komponentenvorgabe öffnet der Installer seine Auswahl:
-
-```bash
-bash install_linux.sh
-```
-
-Für **Client** oder **beides** den Starter als angemeldeter Desktop-Benutzer
-aufrufen. Systemrechte fordert der Installer bei Bedarf über `sudo` an. In einer
-Root-Shell ausschließlich `--components server` verwenden. Ein Wechsel nach
-`/root` ist nicht erforderlich.
+Dieser Aufruf wählt Record für einen vorhandenen Commander. Mit `--components both` richten Sie beides auf einem Desktop-Rechner ein.
 
 ### Bereits heruntergeladenes Paket
 
-Wer das Archiv und dessen `.sha256`-Datei manuell aus demselben Release lädt,
-prüft die Prüfsumme, entpackt das Archiv und startet darin `./install_linux.sh`.
-Der im Paket enthaltene Installer und der Download-Starter haben denselben Namen;
-der Starter lädt das Paket, der enthaltene Installer führt die Einrichtung aus.
-
-[Unter Mac und Linux installieren](https://www.youtube.com/watch?v=_Mn_QjbPdmc)
-· [Quellcode des Download-Starters](../bootstrap/install_linux.sh)
-
-## Modelle und Verbindungen
-
-Der Assistent zeigt die zur Hardware passenden Modelle und die Stufen
-**Basis**, **Gründlich** und **Sehr gründlich**. Modelle, Felder und Prompt
-werden am Commander eingerichtet. Der Client verwendet dessen gemeinsame
-Adresse, normalerweise `http://SERVER:8185` – keine einzelnen KI-Dienstadressen.
-
-Internet wird für benötigte Komponenten und Modelle gebraucht. Geschützte
-Hugging-Face-Modelle erfordern die Annahme der Modellbedingungen und ein
-Lesetoken: [Hugging-Face-Token Schritt für Schritt einrichten](#hugging-face-token-einrichten). Vorhandene Tokens und Konfigurationswerte werden bei Updates als
-Vorgaben übernommen; Tokenwerte nicht in Screenshots oder Protokollen weitergeben.
-
-[Benchmarks und Modelle](https://kienzledoku.de/benchmarks.html)
-· [Grafikkartenauswahl](https://kienzledoku.de/grafikkarten.html)
-
-## Aktualisieren und deinstallieren
-
-Schließen Sie vor einem Update die laufende Aufnahme. Für macOS gilt die [Anleitung für Update und Deinstallation](#mac-aktualisieren-oder-deinstallieren). Unter Windows und Linux starten Sie den neuen Installer und wählen die gewünschten Komponenten. Prüfen Sie die übernommenen Einstellungen und Modelle in der Zusammenfassung.
-
-Der Windows-Assistent bietet die Deinstallation für Client, Server oder beide Komponenten an. Unter Linux starten Sie die Deinstallation im entpackten Paket, beispielsweise für den Server:
+Laden Sie [Linux 2.1.1](https://github.com/thomaskien/kienzledoku/releases/download/v2.1.1/kienzledoku-2.1.1-linux-x86_64.tar.gz) und die [zugehörige Prüfsummendatei](https://github.com/thomaskien/kienzledoku/releases/download/v2.1.1/kienzledoku-2.1.1-linux-x86_64.tar.gz.sha256) in denselben Ordner. Öffnen Sie dort ein Terminal. Die folgenden Befehle halten bei einer abweichenden Prüfsumme oder einem fehlgeschlagenen Selbsttest an.
 
 ```bash
-./install_linux.sh --uninstall --components server
+sha256sum -c kienzledoku-2.1.1-linux-x86_64.tar.gz.sha256 &&
+tar -xzf kienzledoku-2.1.1-linux-x86_64.tar.gz &&
+cd kienzledoku-2.1.1-linux-x86_64 &&
+./install_linux.sh --self-test &&
+./install_linux.sh
 ```
 
-Für `client` und `both` als Desktop-Benutzer starten. Offene Aufnahmen nicht durch
-eine Deinstallation beenden.
+1. Wählen Sie **Module installieren oder ergänzen**. **Praxisserver** schlägt OCR, Datenpflege, Befundwand und SumUp vor. **KI-Server** wählt Commander mit KienzleBench. Für einen Arbeitsplatz wählen Sie die benötigten Programme und Verbindungen.
+2. Ändern Sie die Vorauswahl mit Pfeiltasten und Leertaste oder geben Sie die Nummern durch Kommas getrennt ein. **Enter übernimmt den angezeigten Vorschlag.** Mit `Z` gehen Sie zurück, mit `?` öffnen Sie die Hilfe.
+3. Prüfen Sie für Dienste die vorgeschlagene IPv4-Adresse und bei der Befundwand die erlaubten Praxisnetze. Unter **Erweitert** können Sie Ports ändern. Geben Sie für T2med den Servernamen oder die IP-Adresse an. Prüfen Sie FHIR und CDN und gleichen Sie vor einer Freigabe die [Fingerabdrücke](connect.md#zertifikate-prüfen-und-erneuern) unabhängig ab.
+4. Prüfen Sie den Plan. Wählen Sie zum Ändern die betroffene Zeile. Bestätigen Sie erst danach die Installation. Bei verdeckten Eingaben bleibt das Terminal auch beim Einfügen leer.
+5. Lesen Sie den Abschlussbericht und prüfen Sie die offenen Schritte. Mit `kienzledoku-verwalten --status` sehen Sie den Stand. Für die [Verwaltung ohne Desktop](technik.md#grafische-verwaltung-auf-linux-ohne-desktop) gibt es eine lokale SSH-Weiterleitung.
 
-### Verteilte Sprechertrennung und kleine Grafikkarten (1.8.1)
+**Befundwand 1.6.4** nutzt eine eigene Apache-Instanz auf HTTPS-Port `8445`. Andere Webserver können 80 und 443 weiter verwenden. Der interne Dienst auf `127.0.0.1:18765` ist kein Verbindungsziel für Arbeitsplätze. Bei einer vorhandenen Befundwand wählen Sie **Auswahl aktualisieren**. Lassen Sie eine noch aktive alte Befundwand-Konfiguration im System-Apache vor dem Wechsel prüfen. Nach einer vollständig zurückgenommenen Erstinstallation wählen Sie **Module installieren oder ergänzen**.
 
-Für die Sprechertrennung kann im Installer eine eigene **Commander-Adresse** mit
-optionalem Token angegeben werden, genau wie für die Dokumentation. Ohne Adresse
-bleibt sie lokal. Der Zielrechner kann die Rolle „Nur Sprechertrennung“ oder
-„Dokumentation und Sprechertrennung“ übernehmen. ASR-Audio wird unverändert mit
-seinen Pausen weitergereicht; die lokale Diarisierung wird dafür nicht geladen.
+Die [Versionshinweise zu 2.1.1](https://github.com/thomaskien/kienzledoku/releases/tag/v2.1.1) weisen auf den noch ausstehenden vollständigen Installationstest unter Ubuntu mit systemd hin. Prüfen Sie die Einrichtung vor dem Praxiseinsatz mit Testdaten.
 
-Im gemeinsamen Installer 1.9.2 stehen für 4 GB VRAM **Gemma 4 E2B QAT Q4_0** (8.192 Kontexttoken) und das bereits
-vorhandene **Qwen3.5 4B Q4** (32.768 Kontexttoken) zur Wahl. Dazu **Whisper Large v3
-Turbo · 8 Bit**, **verschärft seriell** und **serielle Sprechertrennung** wählen.
-Andere GPU-Nutzer benötigen ebenfalls Speicher; die gesamte Kartenkapazität ist
-keine Zusage, dass neben anderen Anwendungen genügend Speicher frei bleibt.
-Vorhandene Installationen behalten ihre bisherige Whisper-Auswahl beim Update.
+### Weitere Komponentenauswahl
 
-Das Gemma-Paket entspricht dem [4-GB-Benchmark](https://kienzledoku.de/benchmarks/data/gemma-4gb-2026-11-09/gemma4-e2b-qat-q4-review.html):
-[Text-GGUF von xbill9](https://huggingface.co/xbill9/gemma-4-E2B-it-qat-q4_0-exact-gguf).
-Linux/WSL nutzt [faster-whisper Turbo](https://huggingface.co/mobiuslabsgmbh/faster-whisper-large-v3-turbo)
-mit `int8_float32`; Apple Silicon die [MLX-8-Bit-Variante](https://huggingface.co/mlx-community/whisper-large-v3-turbo-8bit).
-Downloads sind auf feste Revisionen und Prüfsummen festgelegt. Audio bleibt bei
-Turbo im Speicher; der bisherige VAD- und Zeitstempelvertrag bleibt erhalten.
+Im entpackten Paket zeigt `./install_linux.sh --list-modules` die Module an. Diese drei Beispiele prüfen jeweils nur den Plan.
+
+```bash
+./install_linux.sh --modules befundwand --plan
+./install_linux.sh --services ocr,befundwand --plan
+./install_linux.sh --suite examples/empfang.json --plan
+```
+
+Für einen Server mit ausschließlich OCR und Befundwand wählen Sie die Dienste einzeln. Die bisherige Option `--components server` wählt den Commander. Passen Sie vor einer tatsächlichen Installation aus einer Beispieldatei die Adressen und Kennungen in einer eigenen Kopie an.
+
+### Datenpflege 1.0.2
+
+Der Linux-Server stellt die Datei `datenpflege.key` je Arbeitsplatz unter `/root/datenpflege-arbeitsplaetze/<kennung>/` bereit. Übertragen Sie nur die passende Datei geschützt zum Arbeitsplatz. Setzen Sie die Dateirechte auf `0600` und wählen Sie die Datei im Installer aus. Der Arbeitsplatzschlüssel bleibt auf dem Rechner. Auf das iPad gehört bei Bedarf das öffentliche CA-Zertifikat. [iPads einrichten](connect.md#ipads-zuordnen-und-koppeln)
 
 ### Ubuntu 26.04 und Betriebssystem-Upgrades
 
-Seit Version 1.8.2 unterstützt KienzleDoku auch Ubuntu 26.04. Client und KI-Worker erhalten
-dort eine eigene geprüfte Python-3.12-Laufzeit; das Ubuntu-System-Python wird
-nicht geändert. Auf 24.04 bleibt die bisherige Python-3.12-Einrichtung erhalten.
-Der CUDA-Build verwendet auf 26.04 Toolkit 13.4 aus der passenden NVIDIA-Paketquelle.
-Nach einem Ubuntu-Upgrade den Installer erneut starten, damit Python-Umgebungen
-und native Programme geprüft beziehungsweise neu erstellt werden. Vorhandene
-Modelle und Einstellungen werden übernommen.
+Der Installer verwendet auf Ubuntu 26.04 eine eigene Python-3.12-Laufzeit. Lassen Sie das System-Python unverändert. Führen Sie nach einem Betriebssystem-Upgrade den Installer erneut aus, damit er die Laufzeitumgebungen und die nativen Programme prüfen kann.
 
-### RAM-Planung auf Apple Silicon
+## Modelle und Verbindungen
 
-Der Commander-Installer zeigt die RAM-Einschätzung im Schritt „Modelle auswählen“. Das Modell mit dem höchsten Bedarf unter den aktiven Qualitätsstufen bestimmt die Empfehlung. Weitere heruntergeladene LLMs belegen erst beim Laden Arbeitsspeicher. Dienste auf einem anderen Commander werden dort eingeplant.
+Halten Sie für geschützte Modelle einen [Hugging-Face-Token](#hugging-face-token-einrichten) bereit. Wählen Sie für einen eigenen Commander die Spracherkennung, gegebenenfalls die Sprechertrennung und die Modelle für die Dokumentation. Ordnen Sie die gewünschten Modelle den Stufen **Basis**, **Gründlich** und **Sehr gründlich** zu. Prüfen Sie auch die Dokumentationsfelder und den Prompt. Die Adresse des Commanders tragen Sie in **Record** ein, beispielsweise `http://praxisserver.invalid:8185`.
 
-Die LLM-Werte sind RSS-Spitzen aus GP60-Läufen auf einem Mac mini M4 mit 32 GiB, einem Slot und 32.768 eingestellten Kontextplätzen. Beim E2B verwendet der Installer 8.192 Plätze. Für Whisper Large v3 wurden 3,53 GiB RSS gemessen, für Turbo 8-Bit 1,14 GiB RSS und 2,49 GiB physischer Speicherbedarf. Bei Turbo fließen 2,49 GiB in die Planung ein. pyannote erreichte 5,2 GiB physischen Speicherbedarf in einem Kurztest. Dafür sind 6 GiB veranschlagt.
+Für Dokumentation und Sprechertrennung können Sie jeweils einen weiteren Commander mit eigener Adresse und gegebenenfalls eigenem Zugang eintragen. Erfolgt die Sprechertrennung auf einem zweiten Rechner, erhält er das Audio einschließlich der Pausen. Dafür stehen die Rollen **Nur Sprechertrennung** und **Dokumentation und Sprechertrennung** zur Wahl. Im [Überblick zum Modellbetrieb](technik.md#modellbetrieb) finden Sie die Unterschiede zwischen serieller Verarbeitung und gleichzeitig geladenen Modellen.
 
-Je Betriebsart zählt die Phase mit dem höchsten Bedarf. Der Richtwert ist die Summe ihrer gleichzeitig geladenen Komponenten plus 8 GiB für macOS, weitere Anwendungen und freie Reserve, mindestens jedoch der katalogisierte Gesamt-RAM des jeweiligen LLM. Die 8 GiB sind eine Planungsannahme. Für große Akten, lange Mehrsprechergespräche und Macs mit hoher Hintergrundlast kann der tatsächliche Bedarf höher liegen. Messhinweise bei einzelnen Profilen ergänzen den rechnerischen Vergleich.
+**Bei 4 GiB Grafikspeicher** kommen beispielsweise **Gemma 4 E2B QAT Q4_0** oder **Qwen3.5 4B Q4** zusammen mit **Whisper Large v3 Turbo · 8 Bit**, verschärft serieller Verarbeitung und serieller Sprechertrennung infrage. Andere Programme benötigen ebenfalls Grafikspeicher. Prüfen Sie die gewählte Kombination mit dem [VRAM-Rechner](https://kienzledoku.de/benchmarks.html#vram) und einem Probediktat. Eine auswählbare Kombination kann die verfügbare Speichermenge übersteigen.
 
-Für Gemma 4 E4B QAT Q4_0 setzt der Installer 16 GiB als geschätzte Untergrenze an, für Gemma 4 26B-A4B QAT Q4_0 sind es 32 GiB. Beim 26B-Modell waren sechs von zwölf Antworten im GP60-Test formal gültig. Alle sechs langen Antworten scheiterten an der JSON-Prüfung. Das früher vermessene 31B-Modell entfällt seit 1.8.7.
+### Hugging-Face-Token einrichten
+
+Für den Download geschützter Modelle wie **pyannote Community-1** benötigt der KI-Server eine Freigabe und einen Lesetoken. An Arbeitsplätzen mit bestehendem Commander entfällt dieser Schritt.
+
+1. Melden Sie sich bei [Hugging Face](https://huggingface.co/join) an. Öffnen Sie die [Modellseite von pyannote Community-1](https://huggingface.co/pyannote/speaker-diarization-community-1), lesen und akzeptieren Sie die Bedingungen und warten Sie die Freigabe ab.
+2. Erzeugen Sie unter [Settings → Access Tokens](https://huggingface.co/settings/tokens) im selben Konto einen Token mit Leserechten für das Modell.
+3. Fügen Sie den Token im Commander-Assistenten in das dafür vorgesehene Feld ein. Im Linux-Installer bleibt die Eingabe unsichtbar. Bestätigen Sie mit Enter.
+4. Scheitert der Download, prüfen Sie zuerst, ob dasselbe Konto das Modell öffnen kann. Kontrollieren Sie anschließend die Leserechte und die vollständige Eingabe. [Hilfe zu Modellfreigaben](https://huggingface.co/docs/hub/models-gated)
+
+Behandeln Sie den Token wie ein Passwort. Der Hugging-Face-Token dient dem Modelldownload. Der optionale Commander-Zugang dient der Verbindung von Record mit dem KI-Server.
+
+## Funktion prüfen
+
+**Für 1.9.2** beginnen Sie mit dem [Probediktat](bedienung.md#probediktat-ohne-t2med) und prüfen danach den [Record-Knopf](t2med.md#record) mit einer Testakte. Für Installationen mit Modulverwaltung gehen Sie wie folgt vor.
+
+1. Öffnen Sie [Connect](connect.md) auf dem betroffenen Rechner. Prüfen Sie T2med, CDN und die gewählten Module. Speichern Sie die Einstellungen.
+2. Wenn Sie Record einsetzen, prüfen Sie Mikrofon und Commander mit einem [Probediktat](bedienung.md#probediktat-ohne-t2med).
+3. [Aktivieren Sie KienzleDoku in T2med](../README.md#t2med-einrichten-und-verwenden) und richten Sie die [gewünschten Knöpfe](t2med.md) ein. Öffnen Sie nacheinander jede gewählte Funktion mit einer Testakte. Prüfen Sie die angezeigte Person und bei Datenpflege das ausgewählte Gerät.
+4. Testen Sie SMS und Zahlungen ausschließlich mit simulierten Gegenstellen. Bei OCR ist das Schreiben mit Einzelbestätigung bei einer Neuinstallation voreingestellt. Beenden Sie einen Lesetest vor der Übernahme.
+5. Prüfen Sie bei einem zentralen Dienst nach dem Neustart auch den Zugriff von einem zweiten Arbeitsplatz.
+
+## Aktualisieren und deinstallieren
+
+Schließen Sie offene Aufnahmen und laufende Modulvorgänge ab. Sichern Sie vor der Umstellung die Systemkonfiguration, die benutzerbezogenen Einstellungen und separat aufbewahrte Zugangsdaten. Vergleichen Sie vor der Bestätigung die übernommenen Adressen, Ports, Zertifikatspfade und Module.
+
+**Umstieg von Connect 2.0.x.** Stellen Sie alle Programme und Dienste, die dieselbe Systemdatei benutzen, gemeinsam auf Connect 2.1 um, bevor Sie getrennte Rollen speichern. Ältere Connect-Versionen können diese Einträge nicht lesen. [Umstieg und Rückkehr](technik.md#umstieg-von-connect-20)
+
+### Windows-Server und Arbeitsplatz aktualisieren
+
+**Windows 1.9.2.** Öffnen Sie zum Aktualisieren das Setup und prüfen Sie die übernommenen Einstellungen. Der Assistent bietet die Deinstallation für Client, Server oder beide Komponenten an.
+
+**Vorschau auf Windows 2.1.6.** Beim Wechsel von 1.x das bisherige Konto und den bisherigen Installationspfad verwenden. Planen Sie Platz für die Kopie der WSL-Festplatte ein. Starten Sie den alten und neuen Server niemals gleichzeitig.
+
+Beim Entfernen der Serverkomponente über Setup oder Startmenü wird der Dienst in 2.1.6 angehalten und deaktiviert. Daten, Modelle und WSL-Registrierung bleiben erhalten. Der Arbeitsplatz-Deinstaller entfernt Record. Gemeinsam genutzte Programme und weitere Module bleiben bestehen.
+
+### Mac-Module verwalten
+
+Folgen Sie der Anleitung für [Mac 1.9.2](#mac-aktualisieren-oder-deinstallieren) oder der [Vorschau für den Mac-Installer](#vorschau-auf-macos-215).
+
+### Linux-Module verwalten
+
+`kienzledoku-verwalten` öffnen und die betroffene Arbeitsplatz- oder Dienstrolle auswählen. Deaktivieren sperrt die Freigabe. Entfernen Sie Connect erst, wenn keine abhängigen Module mehr darauf zugreifen.
+
+Unter Linux die Vorgangskennung aufbewahren. Mit `./install_linux.sh --rollback VORGANG` aus demselben Paket lassen sich gesicherte Moduländerungen, die Connect-Konfiguration und die Desktop-Zuordnung zurücknehmen. Ersetzen Sie `VORGANG` durch die angezeigte Kennung. Die Rücknahme umfasst weder einzelne Akteneinträge noch Zahlungen, Systempakete, Modelle oder eigenständige Installationsschritte von Commander, Diktat und KienzleBench.
+
+[Connect einrichten](connect.md) · [Technik und Fehlerhilfe](technik.md) · [Zurück zur Übersicht](../README.md)

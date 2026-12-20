@@ -1,104 +1,56 @@
 # KienzleDoku
 
-![KienzleDoku: Gespräch und strukturierter Dokumentationsentwurf](docs/images/kienzledoku-record.jpg)
+KienzleDoku verbindet **T2med** mit den Programmen Ihrer Praxis. **Record** erstellt aus dem Arzt-Patienten-Gespräch einen Dokumentationsentwurf. Sie prüfen und bearbeiten ihn vor der Übernahme in die Patientenakte. Die KI läuft auf dem eigenen Rechner oder einem Server im Praxisnetz. KienzleDoku ist Open Source und kostenlos.
 
-KienzleDoku ist **Open Source und kostenlos**. Die Software erstellt aus dem
-Arzt-Patienten-Gespräch einen strukturierten
-Dokumentationsentwurf für **T2med**. Die KI verarbeitet das Gespräch auf dem
-eigenen Rechner oder einem eigenen Server innerhalb der Praxis. Sie prüfen und
-bearbeiten den Entwurf und übernehmen ihn anschließend bewusst in die Patientenakte.
+[Installation](docs/installation.md) · [Connect einrichten](docs/connect.md) · [T2med einrichten](#t2med-einrichten-und-verwenden) · [Record bedienen](docs/bedienung.md) · [Fehlerhilfe](docs/connect.md#fehlerhilfe)
+
+![KienzleDoku Record mit Gespräch und strukturiertem Dokumentationsentwurf](docs/images/kienzledoku-record.jpg)
 
 ## Download und Installation
 
-**KienzleDoku 1.9.2** ist für macOS, Ubuntu und Windows verfügbar. KienzleBench 1.4 startet auf dem Mac und unter Linux aus den Record-Einstellungen, unter Windows über das Startmenü. Die Änderungen an Modellauswahl, Speicherverwaltung und Benchmarks stehen im [Änderungsprotokoll](CHANGELOG.md).
+**Linux 2.1.1** enthält die Modulverwaltung und **Connect 2.1.0**. Für **macOS und Windows** steht Version **1.9.2** mit Record und T2med-Anbindung bereit. Auf diesen beiden Plattformen können Sie direkt mit dem [Probediktat](docs/bedienung.md#probediktat-ohne-t2med) und dem [Record-Knopf für 1.9.2](docs/t2med.md#record) beginnen. Die abgebildete Modulauswahl gibt es in 1.9.2 noch nicht.
 
-| System und Einsatz | Download | Anleitung |
-| --- | --- | --- |
-| Mac mit Intel oder Apple Silicon · Arbeitsplatz an einem vorhandenen Commander | [Universal-Client (DMG)](https://github.com/thomaskien/kienzledoku/releases/download/v1.9.2/KienzleDoku-1.9.2-macOS-Universal-nur-Client.dmg) | [Mac einrichten](docs/installation.md#macos) |
-| Mac mit Apple Silicon · eigener KI-Server, optional auch Arbeitsplatz | [Client und Commander (DMG)](https://github.com/thomaskien/kienzledoku/releases/download/v1.9.2/KienzleDoku-1.9.2-macOS-Apple-Silicon-mit-Serverkomponente.dmg) | [Commander auf dem Mac einrichten](docs/installation.md#commander-auf-apple-silicon-einrichten) |
-| Windows x64 · Client oder Server | [Setup (EXE)](https://github.com/thomaskien/kienzledoku/releases/download/v1.9.2/kienzledoku-1.9.2-windows-x64-setup.exe) · [dasselbe Setup als ZIP](https://github.com/thomaskien/kienzledoku/releases/download/v1.9.2/kienzledoku-1.9.2-windows-x64.zip) | [Windows installieren](docs/installation.md#windows) |
-| Ubuntu 24.04 oder 26.04 LTS x86_64 · Client oder Server | [Installationsarchiv](https://github.com/thomaskien/kienzledoku/releases/download/v1.9.2/kienzledoku-1.9.2-linux-x86_64.tar.gz) | [Linux installieren](docs/installation.md#linux) |
-
-**Am Mac zuerst CPython 3.12 installieren.** Beide DMGs enthalten dieselbe `KienzleDoku.app` für Record und Connect. Ziehen Sie sie nach **Programme**. Das Server-DMG enthält zusätzlich **Commander installieren.app** für Apple Silicon ab macOS 14 mit mindestens 16 GB gemeinsamem Arbeitsspeicher.
-
-Für ein Probediktat wählen Sie in den Record-Einstellungen **Testpatient öffnen**. Ein Mikrofon und ein erreichbarer Commander genügen für Aufnahme, Transkription und Dokumentation. Die fiktive Sitzung greift nicht auf T2med zu.
-
-[Release 1.9.2](https://github.com/thomaskien/kienzledoku/releases/tag/v1.9.2) · [SHA-256-Prüfsummen](https://github.com/thomaskien/kienzledoku/releases/download/v1.9.2/SHA256SUMS) · [Hugging-Face-Zugang für die Sprechertrennung](docs/installation.md#hugging-face-token-einrichten)
-
-Der Linux-Kurzaufruf für einen Server lautet:
-
-```bash
-wget -O install_linux.sh https://kienzledoku.de/install_linux.sh && \
-bash install_linux.sh --components server
-```
-
-Der Starter lädt ein freigegebenes Linux-Paket und dessen SHA-256-Prüfsumme,
-prüft und entpackt es und startet den enthaltenen Installer. Bei fehlendem Paket oder abweichender Prüfsumme endet er vor der Installation.
-[Linux-Voraussetzungen und weitere Optionen](docs/installation.md#linux).
-
-## Videos
-
-| Reihenfolge | Video |
+| System und Anleitung | Download |
 | --- | --- |
-| 1 | [Unter Windows installieren](https://www.youtube.com/watch?v=RlPRxwvj6ks) |
-| 2 | [Unter Mac und Linux installieren](https://www.youtube.com/watch?v=_Mn_QjbPdmc) |
-| 3 | [KienzleDoku mit 8 GB Grafikspeicher](https://www.youtube.com/watch?v=09TLE3R1GjU) |
-| 4 | [Mikrofontest](https://www.youtube.com/watch?v=spvwjsQWLHA) |
-| 5 | [GPU-Unlock unter Windows](https://www.youtube.com/watch?v=k0Zndclce9A) |
-| 6 | [Lasttest](https://www.youtube.com/watch?v=-isFceLORfQ) |
-| 7 | [Erstvorstellung KienzleDoku](https://www.youtube.com/watch?v=6l1U047NSwg) |
+| [Mac mit Intel oder Apple Silicon](docs/installation.md#macos) · Arbeitsplatz an einem vorhandenen Commander | [Universal-Client 1.9.2 (DMG)](https://github.com/thomaskien/kienzledoku/releases/download/v1.9.2/KienzleDoku-1.9.2-macOS-Universal-nur-Client.dmg) |
+| [Mac mit Apple Silicon](docs/installation.md#commander-auf-apple-silicon-einrichten) · eigener Commander, optional auch Arbeitsplatz | [Client und Commander 1.9.2 (DMG)](https://github.com/thomaskien/kienzledoku/releases/download/v1.9.2/KienzleDoku-1.9.2-macOS-Apple-Silicon-mit-Serverkomponente.dmg) |
+| [Windows x64](docs/installation.md#windows) · Client oder Server | [Setup 1.9.2 (EXE)](https://github.com/thomaskien/kienzledoku/releases/download/v1.9.2/kienzledoku-1.9.2-windows-x64-setup.exe) · [dasselbe Setup als ZIP](https://github.com/thomaskien/kienzledoku/releases/download/v1.9.2/kienzledoku-1.9.2-windows-x64.zip) |
+| [Ubuntu 24.04 oder 26.04 LTS](docs/installation.md#linux) · x86_64, Arbeitsplatz oder Server | [Installationsarchiv 2.1.1](https://github.com/thomaskien/kienzledoku/releases/download/v2.1.1/kienzledoku-2.1.1-linux-x86_64.tar.gz) |
 
-## Hardware und Modelle
+[Linux 2.1.1](https://github.com/thomaskien/kienzledoku/releases/tag/v2.1.1) · [Prüfsumme für Linux](https://github.com/thomaskien/kienzledoku/releases/download/v2.1.1/kienzledoku-2.1.1-linux-x86_64.tar.gz.sha256) · [macOS und Windows 1.9.2](https://github.com/thomaskien/kienzledoku/releases/tag/v1.9.2) · [Prüfsummen für 1.9.2](https://github.com/thomaskien/kienzledoku/releases/download/v1.9.2/SHA256SUMS)
 
-Modellgröße, Grafikspeicher und Arbeitsspeicher bestimmen, welche Modelle passen
-und wie schnell sie arbeiten. Mit passenden Modellen und seriellem Modellwechsel
-ist der NVIDIA-Serverbetrieb mit den 4-GB-Modellen und Whisper Turbo ab
-**4 GB Grafikspeicher** vorgesehen; Apple Silicon
-verwendet gemeinsamen Arbeitsspeicher. Die Benchmarks vergleichen Qualität,
-Laufzeiten und Speicherbedarf und kennzeichnen Messwerte und Schätzungen.
+**Am Mac** installieren Sie zuerst [CPython 3.12](docs/installation.md#python-312-installieren) und ziehen `KienzleDoku.app` nach **Programme**. **Unter Linux** können Sie auch den [Kurzaufruf für Commander oder Record](docs/installation.md#server-mit-einem-kurzen-aufruf-installieren) verwenden.
 
-[Benchmarks und Modelle](https://kienzledoku.de/benchmarks.html): Qualität und Geschwindigkeit der Sprachmodelle.
+**Erstes Probediktat.** Sie brauchen ein Mikrofon und die Adresse eines erreichbaren Commanders. Öffnen Sie Record, speichern Sie die Verbindung und wählen Sie **Testpatient öffnen**. Die fiktive Sitzung greift auf keine T2med-Akte zu.
 
-[Grafikkarten Kaufberatung](https://kienzledoku.de/grafikkarten.html)
-· [Voraussetzungen](docs/installation.md)
+## Was möchten Sie tun?
 
-Bitte Netzteil beachten, 750W sinnvoll (ab 50 Euro)
+Mit Connect 2.1 können Sie für jedes dieser sechs Module einen eigenen Knopf in T2med anlegen. Für einen Arbeitsplatz am Empfang mit SumUp und Datenpflege genügen Connect und die passenden Modulserver.
 
-## Technischer Ablauf
+| Modul | Aufgabe und Anleitung |
+| --- | --- |
+| **Record** | [Ein Gespräch aufnehmen und dokumentieren](docs/bedienung.md#probediktat-ohne-t2med) |
+| **OCR** | [Text aus Dokumenten erkennen](docs/connect.md#arbeitsplatz-und-ocr-dienst-auf-demselben-rechner) |
+| **Befundwand** | [Vorhandene Befunde lesen](docs/connect.md#arztzimmer-mit-record-und-befundwand) |
+| **SumUp** | [Kartenzahlungen vorbereiten](docs/connect.md#anmeldung-mit-sumup-sms-und-datenpflege) |
+| **SMS** | [SMS aus der Patientenakte vorbereiten](docs/connect.md#anmeldung-mit-sumup-sms-und-datenpflege) |
+| **Datenpflege** | [Stammdaten am iPad prüfen lassen](docs/connect.md#ipads-zuordnen-und-koppeln) |
 
-Gespräch aufnehmen → Sprache als Text erkennen → optional Sprecher zuordnen →
-Dokumentationsentwurf erstellen → **ärztlich prüfen** → in T2med übernehmen.
-Der **Commander** steuert die KI-Dienste; **Connect** vermittelt den T2med-Aufruf.
-„Parallel geladen“ bedeutet, dass Modelle gleichzeitig im Speicher bleiben.
-Die Verarbeitungsschritte folgen weiterhin aufeinander.
+## KienzleDoku Connect einrichten
 
-<img src="docs/images/ki-ablauf.svg" width="600" alt="Gesprächsablauf mit seriellem Modellwechsel oder gleichzeitig geladenen Modellen; anschließend ärztliche Prüfung und Übernahme in T2med.">
+**Connect** öffnet das zum T2med-Knopf passende Modul. Die Modulverwaltung installiert Programme und Dienste. In Connect legen Sie fest, welche davon dieser Rechner verwenden darf und wie sie T2med erreichen.
 
-[Technik und Betriebsarten](docs/technik.md)
+1. Öffnen Sie **KienzleDoku Connect**. Prüfen Sie oben die [FHIR-Adresse und den CDN-Port](docs/connect.md#t2med-verbindung). Beide gehören zu T2med.
+2. Klappen Sie unter **Module** den gewünschten Namen auf. An einem Arbeitsplatz mit vorhandenem Praxisserver genügt für das jeweilige Servermodul **An diesem Arbeitsplatz verwenden**. **Dienst auf diesem Rechner freigeben** gehört auf den Rechner, auf dem dieser Dienst läuft.
+3. Prüfen Sie die Einrichtung, speichern Sie und legen Sie anschließend die [Knöpfe in T2med](#t2med-einrichten-und-verwenden) an.
 
-## Pegel einstellen
+[![Connect im Arztzimmer mit Record und Befundwand, dargestellt mit fiktiven Praxisdaten](docs/images/connect-uebersicht.png)](docs/connect.md)
 
-![Aufnahme-Einstellungen mit Stilleschwelle und Eingangspegel](docs/images/pegel.png)
-
-Bitte die **Stilleschwelle** so einstellen, dass auch leise Sprache erkannt wird.
-Eine zu empfindliche Einstellung kann Halluzinationen bei der Texterkennung
-begünstigen – also Text, der gar nicht gesprochen wurde.
-
-Die Schwelle sollte über den Hintergrundgeräuschen und unter leiser Sprache
-liegen. **−60 dBFS ist empfindlicher als −40 dBFS.** „Sprache erkennen (VAD)“
-hilft zusätzlich, Geräusche von Sprache zu unterscheiden. Die Stilleschwelle
-wirkt auch ohne VAD. Einstellungen werden für diesen Client gespeichert.
+Im Beispiel sind Record und die Befundwand aktiv. Die [bebilderte Connect-Anleitung](docs/connect.md) zeigt auch die [Zertifikatsprüfung](docs/connect.md#zertifikate-prüfen-und-erneuern), die [Anmeldung mit zwei iPads](docs/connect.md#ipads-zuordnen-und-koppeln) und einen [kombinierten Arbeitsplatz und Server](docs/connect.md#arbeitsplatz-und-ocr-dienst-auf-demselben-rechner).
 
 ## T2med einrichten und verwenden
 
-Die folgenden Schritte richten den Zugriff auf echte T2med-Akten ein.
-Die älteren Quellcode-Installer sind separat im
-[Archiv](docs/archiv/direktbetrieb.md) beschrieben.
-
-
-Nach der Client-Installation wird kienzledoku record in T2med als
-Drittanbieter-URL hinterlegt. Die Darstellung kann je nach T2med-Version
-geringfügig abweichen.
+Für alle Module genügt die einmalige Aktivierung des Produktcodes. Ist **Dr. Thomas Kienzle - KienzleDoku** bereits aktiv, beginnen Sie bei Schritt 5. Die Darstellung kann je nach T2med-Version abweichen.
 
 1. In der T2med-Suche `dritt` eingeben und
    **Drittanbieter-Zugriffe verwalten** öffnen.
@@ -119,43 +71,69 @@ geringfügig abweichen.
 
    ![KienzleDoku nach der Aktivierung mit grünem Statuspunkt](docs/images/t2med-kienzledoku-aktiv.png)
 
-5. Den Eintrag für die URL-Einrichtung über das Stiftsymbol bearbeiten.
-   Für den gemeinsamen Installer den zuvor aktivierten Eintrag **KienzleDoku** verwenden.
-6. Eine neue URL hinzufügen. Für den Aufruf über **Connect** diese vollständige
-   Zeile kopieren und unverändert einfügen:
+5. Den aktivierten Eintrag mit dem Stiftsymbol öffnen. Einen vorhandenen Standardaufruf für Record beibehalten. Für jedes weitere Modul eine **neue URL** anlegen.
+6. Für **Record** können Sie die folgende Vorlage des Installers in **1.9.2 und 2.1.1** verwenden. Lassen Sie die Platzhalter stehen. T2med setzt die Werte beim Aufruf ein.
 
    ```text
    kienzledoku://record?kontextId=${kontextId}&fhirBasisUrl=${fhirBasisUrl}&oAuthToken=${oAuthToken}
    ```
 
-7. Als Bezeichnung **kienzledoku record** eintragen.
-8. Den URL-Eintrag und anschließend den Drittanbieterzugriff jeweils mit dem
-   Häkchen speichern. Der Eintrag sollte danach als aktiv angezeigt werden.
+   **Ab Connect 2.1** startet auch der Standardaufruf aus der T2med-Stammdatei ohne `aktion` die Aufnahme. Für die anderen Module verwenden Sie die [passenden Vorlagen zum Kopieren](docs/t2med.md#vorlagen-zum-kopieren). Hängen Sie keine andere Aktion an `://record?` an.
 
-   ![T2med-Drittanbieter-URL für Kienzledoku eintragen](docs/images/t2med-drittanbieter-url.png)
+7. Einen eindeutigen Namen wie **Gespräch aufnehmen** oder **Befundwand** vergeben.
+8. Erst die URL, dann den Drittanbieterzugriff jeweils mit dem Häkchen speichern. Der folgende ältere Screenshot zeigt die Position der Felder. Verwenden Sie für Name und URL die aktuellen Angaben aus Schritt 6 und 7.
 
-   Der Screenshot zeigt einen älteren Eintrag mit der Bezeichnung `Whisper7`
-   und einer alten URL. Bitte die passende aktuelle URL aus Schritt 6 verwenden.
+   ![Älterer T2med-Dialog mit den Feldern für Bezeichnung und Drittanbieter-URL](docs/images/t2med-drittanbieter-url.png)
 
-9. Einen **Knopf in der Menüleiste einrichten** und ihm den soeben angelegten
-   Drittanbieter-Eintrag **kienzledoku record** zuweisen. Damit wird Record für
-   den aktuell geöffneten Patienten gestartet.
+9. Einen **Knopf in der Menüleiste** einrichten und ihm den passenden Eintrag zuweisen. Den Aufruf mit einer Testakte prüfen. Bei Record beginnt die Aufnahme mit dem Patientenaufruf.
 
-T2med ersetzt die Platzhalter selbst. Hinweise zu älteren Einträgen und zum
-Direktbetrieb stehen im [Archiv](docs/archiv/direktbetrieb.md).
+## Pegel einstellen
 
-Aufnahme, Transkript und Entwurf bleiben im neuen Installerstand im Arbeitsspeicher.
-**Schließen verwirft die offene Arbeit.** Erst die bewusste Übernahme schreibt
-in T2med; vorher alle Felder ärztlich prüfen.
+![Aufnahme-Einstellungen mit Stilleschwelle und Eingangspegel](docs/images/pegel.png)
 
-[Aufnahme, Prüfung und Übernahme im Detail](docs/bedienung.md)
+Öffnen Sie während der Aufnahme **Aufnahme-Einstellungen**. Beobachten Sie den Pegel bei Raumgeräuschen und bei leiser Sprache. Setzen Sie die **Stilleschwelle** dazwischen. −60 dBFS ist empfindlicher als −40 dBFS. [Mikrofon und Spracherkennung einstellen](docs/bedienung.md#mikrofon-und-pegel)
+
+## Technischer Ablauf
+
+**Record** nimmt auf. Der **Commander** koordiniert Spracherkennung, optionale Sprechertrennung und Dokumentationsmodell. **Connect** vermittelt den Zugriff auf T2med. Vor der Übernahme prüfen Sie den Entwurf und setzen das Bestätigungshäkchen in Record.
+
+<img src="docs/images/ki-ablauf.svg" width="600" alt="Schritte vom Gespräch bis zur Übernahme in T2med bei seriell oder parallel geladenen Modellen">
+
+[Aufnahme, Prüfung und Übernahme](docs/bedienung.md) · [Technik und Betriebsarten](docs/technik.md)
+
+## Hardware und Modelle
+
+[Mehrsprachige Gespräche mit Record](docs/bedienung.md#mehrsprachige-gespräche) · [Commander für Chat und Transkription](docs/universal.md)
+
+Die Wahl des KI-Modells hängt vor allem vom verfügbaren Speicher des Commanders ab. Für kleine NVIDIA-Karten gibt es [Profile ab 4 GB Grafikspeicher](docs/installation.md#modelle-und-verbindungen). Apple Silicon verwendet [gemeinsamen Arbeitsspeicher](docs/installation.md#ram-planung-auf-apple-silicon). Bei einem externen Commander übernimmt der Server die KI-Berechnung. KienzleBench 1.4 starten Sie unter Windows über das Startmenü, auf dem Mac und unter Linux über die Record-Einstellungen.
+
+[Benchmarks und Modelle](https://kienzledoku.de/benchmarks.html) · [Grafikkarten und Kaufberatung](https://kienzledoku.de/grafikkarten.html) · [Hugging-Face-Zugang](docs/installation.md#hugging-face-token-einrichten)
+
+## Sicherheitsgrenzen
+
+- Erproben Sie den gesamten Ablauf in Ihrer eigenen Umgebung mit einer Testakte. Wählen Sie für SMS und Zahlungen eine simulierte Gegenstelle. Prüfen Sie bei jedem Patientenwechsel die Zuordnung im geöffneten Modul.
+- Prüfen und korrigieren Sie jeden Dokumentationsentwurf ärztlich. **Fenster schließen und verwerfen** beendet die offene Arbeit in Record. Bei unklarer Übernahme zuerst in T2med nachsehen, ob der Eintrag schon vorhanden ist.
+- Vergleichen Sie Zertifikatsfingerabdrücke vor einer Freigabe über einen unabhängigen Weg. Behandeln Sie geöffnete T2med-Links, Sitzungsadressen und Zugangsdaten vertraulich. [Technische Grenzen](docs/technik.md#technische-grenzen) · [Schwachstelle vertraulich melden](SECURITY.md#schwachstellen-vertraulich-melden)
+
+## Videos
+
+Die Videos zeigen zum Teil frühere Versionen. Die Schritte für die Modulverwaltung und Connect finden Sie in der [Installationsanleitung](docs/installation.md).
+
+| Reihenfolge | Video |
+| --- | --- |
+| 1 | [Unter Windows installieren](https://www.youtube.com/watch?v=RlPRxwvj6ks) |
+| 2 | [Unter Mac und Linux installieren](https://www.youtube.com/watch?v=_Mn_QjbPdmc) |
+| 3 | [KienzleDoku mit 8 GB Grafikspeicher](https://www.youtube.com/watch?v=09TLE3R1GjU) |
+| 4 | [Mikrofontest](https://www.youtube.com/watch?v=spvwjsQWLHA) |
+| 5 | [GPU-Unlock unter Windows](https://www.youtube.com/watch?v=k0Zndclce9A) |
+| 6 | [Lasttest](https://www.youtube.com/watch?v=-isFceLORfQ) |
+| 7 | [Erstvorstellung KienzleDoku](https://www.youtube.com/watch?v=6l1U047NSwg) |
 
 ## Weiterführende Informationen
 
 - [Installation, Updates und Deinstallation](docs/installation.md)
+- [Connect für die Praxis](docs/connect.md) und [Verwaltung eines Servers ohne Desktop](docs/technik.md#grafische-verwaltung-auf-linux-ohne-desktop)
+- [T2med-Vorlagen für alle Module](docs/t2med.md) und [Bedienung von Record](docs/bedienung.md)
 - [Technik, Konfiguration und Fehlerhilfe](docs/technik.md)
 - [Historisches zu Direktbetrieb und Connect](docs/archiv/direktbetrieb.md)
 - [Änderungsverlauf](CHANGELOG.md) · [Sicherheit](SECURITY.md)
-
-Entwicklungs- und Integrationsstand. Vor dem Einsatz den gesamten Ablauf mit
-Testpatienten in der eigenen Umgebung prüfen.
