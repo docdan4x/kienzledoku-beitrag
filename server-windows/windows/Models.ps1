@@ -63,7 +63,10 @@ function Ensure-InstallModels {
         if($item.Kind -ne 'pending'){continue}
         Progress 'models' ('Benötigte Quelle im Modellarchiv suchen: '+$file.path) 15
         $source=Find-ModelFile $groups.Remote $file -Full
+        $fresh=$false
         if($source){Copy-ModelFile $source $item.Target $file}else{
+            $fresh=!(Test-Path -LiteralPath $item.Target)
+            if($script:Cfg.PSObject.Properties['KeepDownloads'] -and !$fresh){throw ('Abweichende Datei im Modellarchiv, bitte prüfen: '+$item.Target)}
             if($file.PSObject.Properties['gated'] -and $file.gated -and -not $hfChecked){
                 Test-HfAccess $script:Token $script:Root;$hfChecked=$true
             }
@@ -72,6 +75,17 @@ function Ensure-InstallModels {
             if(-not(Test-ModelFile $item.Target $file -Full)){throw 'Download stimmt nicht: '+$file.path}
         }
         $item.Source=$item.Target;$item.Kind='local'
+        if($fresh -and $script:Cfg.PSObject.Properties['KeepDownloads'] -and !$script:Cfg.KeepDownloads){
+            $identity=Get-ModelFileIdentity $item.Source
+            $sha=(Get-FileHash -LiteralPath $item.Source -Algorithm SHA256).Hash.ToLowerInvariant()
+            $received=Wsl @('python3',(Wsl-Path (Join-Path $script:Root 'windows/transfer_model.py')),$file.path,(Wsl-Path $item.Source),$sha) -Capture
+            if($received -cne $sha){throw 'WSL hat die SHA-256-Prüfung nicht bestätigt. Download bleibt erhalten.'}
+            if((Test-ModelPathWithoutLinks $item.Source) -and (Test-SameModelIdentity $identity (Get-ModelFileIdentity $item.Source))){
+                Remove-Item -LiteralPath $item.Source -Force
+                Remove-ModelVerification $item.Source
+            }
+            $item.Kind='wsl';$item.Source=''
+        }
         if($item.Owned){Register-ModelStage $item.Source $file}
     }
 }

@@ -2,9 +2,17 @@
 
 [Zur Übersicht](../README.md) · [T2med einrichten](../README.md#t2med-einrichten-und-verwenden)
 
-KienzleDoku 1.9.2 umfasst den **Client** für die Aufnahme am Arbeitsplatz und den **Commander** für die KI-Verarbeitung. Mehrere Arbeitsplätze können denselben Commander im Praxisnetz verwenden. Für die Übergabe an eine echte Akte richten Sie T2med ein. Für ein Probediktat genügt **Testpatient öffnen** in den Record-Einstellungen.
+KienzleDoku umfasst den **Client** für die Aufnahme am Arbeitsplatz und den **Commander** für die KI-Verarbeitung. Mehrere Arbeitsplätze können denselben Commander im Praxisnetz verwenden. Für die Übergabe an eine echte Akte richten Sie T2med ein. Für ein Probediktat genügt **Testpatient öffnen** in den Record-Einstellungen.
 
-[Installationspakete für alle Plattformen](https://github.com/thomaskien/kienzledoku/releases/tag/v1.9.2) · [SHA-256-Prüfsummen](https://github.com/thomaskien/kienzledoku/releases/download/v1.9.2/SHA256SUMS)
+[Installationspakete für alle Plattformen](https://github.com/thomaskien/kienzledoku/releases/tag/v2.1.6) · [SHA-256-Prüfsummen](https://github.com/thomaskien/kienzledoku/releases/download/v2.1.6/SHA256SUMS)
+
+Vor der Aktualisierung laufende Aufnahmen abschließen und die Konfiguration sichern. Bei der T2med-Einrichtung die Fingerabdrücke für FHIR und CDN unabhängig abgleichen und erst dann freigeben.
+
+## Datenpflege einrichten oder aktualisieren
+
+**Bei Nutzung der Datenpflege zuerst den Server auf 1.1.0 aktualisieren**, danach die Arbeitsplätze auf Connect 2.2.0. Bei einer Neueinrichtung ist die IP-Beschränkung der iPad-Verwaltung ausgeschaltet. Ohne Beschränkung kann jeder Rechner mit Zugriff auf den Dienst ohne Verwaltungs-PIN iPads für die gesamte Praxis hinzufügen oder löschen. Bestehende Beschränkungen bleiben beim Update voreingestellt.
+
+In Connect die HTTPS-Adresse des Datenpflege-Servers eintragen. Der Standardport ist 8444. Die Vertrauenskette oder den geprüften Zertifikatsfingerabdruck verwenden. Unter Geräte das iPad hinzufügen, mit dem einmaligen Code koppeln und das Standardgerät am Arbeitsplatz auswählen. Die Verwaltungsfreigabe am Server bei Bedarf auf die IP-Adressen oder Netze der vorgesehenen Arbeitsplätze beschränken.
 
 ## Hugging-Face-Token einrichten
 
@@ -29,6 +37,12 @@ Die Modellverarbeitung läuft nach dem Download auf der eigenen Hardware.
 
 ## Windows
 
+[Windows 2.1.6 im Detail](../windows/README.md)
+
+Das Setup im bisherigen Windows-Konto starten. Die vorhandene WSL-Installation und die Firewallregeln für das Update bestehen lassen. Der Server startet als Dienst. Bei gewähltem LAN-Zugriff verwendet der Commander auf Windows 11 ab Build 22621 das gespiegelte WSL-Netz. TCP 8185 bleibt gleich. Die Verbindung anschließend auch von einem zweiten Arbeitsplatz aus prüfen.
+
+Das Setup und die Windows-Helfer sind ohne Authenticode-Signatur. Bei einer Sperre den Schutzverlauf von Windows prüfen.
+
 **Client:** Windows 10/11 x64 und ein Mikrofon. Python und Audio-Laufzeit sind im
 Setup enthalten. Fehlende WebView2- und Microsoft-Visual-C++-Laufzeiten richtet
 der neue Installer bei Bedarf ein; dafür kann eine Administratorfreigabe nötig sein.
@@ -49,31 +63,29 @@ freier Speicherplatz richten sich nach den gewählten Modellen.
 
 ## macOS
 
+[Mac-Anleitung zum Installer 2.1.5](macos-2.1.5.txt) · Beide DMGs benötigen macOS ab 12.
+
 | Was soll dieser Mac tun? | Paket und Voraussetzungen |
 | --- | --- |
-| Gespräche aufnehmen und einen vorhandenen Commander verwenden | [Universal-Client](https://github.com/thomaskien/kienzledoku/releases/download/v1.9.2/KienzleDoku-1.9.2-macOS-Universal-nur-Client.dmg) für Intel und Apple Silicon. Sie benötigen ein Mikrofon und die Adresse Ihres Commanders. |
-| Die KI-Modelle lokal ausführen | [Client und Commander](https://github.com/thomaskien/kienzledoku/releases/download/v1.9.2/KienzleDoku-1.9.2-macOS-Apple-Silicon-mit-Serverkomponente.dmg) für Apple Silicon, macOS 14 oder neuer und mindestens 16 GB gemeinsamen Arbeitsspeicher. Größere Modelle benötigen mehr Speicher. Die Client-App ist ebenfalls enthalten. |
+| Gespräche aufnehmen und einen vorhandenen Commander verwenden | [Universal-Client](https://github.com/thomaskien/kienzledoku/releases/download/v2.1.6/KienzleDoku-2.1.5-macOS-Universal-nur-Client.dmg) für Intel und Apple Silicon. Sie benötigen ein Mikrofon und die Adresse Ihres Commanders. |
+| Die KI-Modelle lokal ausführen | [Client und Commander](https://github.com/thomaskien/kienzledoku/releases/download/v2.1.6/KienzleDoku-2.1.5-macOS-Apple-Silicon-mit-Serverkomponente.dmg) für Apple Silicon, macOS 14 oder neuer und mindestens 16 GB gemeinsamen Arbeitsspeicher. Größere Modelle benötigen mehr Speicher. Die Client-App ist ebenfalls enthalten. |
 
 ### Python 3.12 installieren
 
-Beide Pakete verwenden ein **extern installiertes CPython 3.12** für den Prozessor des Mac. Lassen Sie Python installiert, solange Sie KienzleDoku verwenden.
+Record, Diktat, SMS und die lokale Befundwand verwenden **extern installiertes CPython 3.12** für den Prozessor des Mac. Lassen Sie Python installiert, solange Sie KienzleDoku verwenden.
 
 - **Mit Homebrew** installieren Sie die gepflegte 3.12-Reihe im Terminal mit `brew install python@3.12`. Eine vorhandene Homebrew-Installation dieser Version aktualisieren Sie mit `brew upgrade python@3.12`. [Homebrew-Formel](https://formulae.brew.sh/formula/python@3.12)
 - **Mit grafischem Installer** wählen Sie bei Python.org **macOS 64-bit universal2 installer** und öffnen die geladene `.pkg` per Doppelklick. Dieser Installer ist Version 3.12.10. Spätere Sicherheitskorrekturen der 3.12-Reihe sind darin nicht enthalten. [Python.org-Download](https://www.python.org/downloads/release/python-31210/)
 
 ### Arbeitsplatz einrichten
 
-1. Öffnen Sie das passende DMG und ziehen Sie **KienzleDoku.app** nach **Programme**. Alternativ können Sie den Programme-Ordner Ihres Benutzers verwenden.
-2. Starten Sie die kopierte App. Beim ersten Start tragen Sie die Commander-Adresse und gegebenenfalls den Commander-Zugang ein. Für den Praxisbetrieb geben Sie auch die T2med-Verbindung an. Vorhandene Arbeitsplatz-Einstellungen übernimmt die App.
-3. Speichern Sie die Einrichtung. Öffnen Sie die App ohne Patientenaufruf, um zu den Einstellungen zu gelangen. Wählen Sie **Testpatient öffnen**, starten Sie ein kurzes Diktat und erlauben Sie bei der ersten Aufnahme den Mikrofonzugriff. Nach dem Stoppen erscheinen Transkript und Dokumentationsentwurf. In der Testsitzung sind T2med-Aktionen gesperrt.
-4. Für echte Akten hinterlegen Sie den zur Betriebsart passenden Aufruf in T2med. **KienzleDoku.app** verarbeitet sowohl Record- als auch Connect-Aufrufe. Öffnet sich noch ein alter Starter, beenden Sie die App und starten Sie sie bei gedrückter **Wahltaste (⌥)**. Ab macOS 12 können Sie **Zuordnen** wählen. [T2med einrichten](../README.md#t2med-einrichten-und-verwenden)
+1. Im geöffneten DMG **KienzleDoku Installer.app** starten und die gewünschten Module wählen. Der Assistent kopiert die Apps nach **Programme**.
+2. Connect und Record einrichten. Für Record die Commander-Adresse und gegebenenfalls den Commander-Zugang eintragen.
+3. Über **Testpatient öffnen** die Aufnahme prüfen. Für echte Akten anschließend [T2med einrichten](../README.md#t2med-einrichten-und-verwenden).
 
 ### Commander auf Apple Silicon einrichten
 
-1. Öffnen Sie das DMG **Client und Commander**. Starten Sie darin **Commander installieren.app**.
-2. Wählen Sie Dienste und Modelle für diesen Mac. Für geschützte Modelle halten Sie den Hugging-Face-Lesezugang bereit. Soll der Commander weitere Arbeitsplätze bedienen, wählen Sie die Freigabe fürs Praxisnetz. [Hugging-Face-Zugang einrichten](#hugging-face-token-einrichten)
-3. Soll dieser Mac auch aufnehmen, aktivieren Sie **Diesen Mac auch als Arbeitsplatz einrichten**. Der Assistent speichert die Verbindung für den angemeldeten Benutzer. Kopieren Sie **KienzleDoku.app** nach **Programme** und öffnen Sie sie dort.
-4. Tragen Sie auf weiteren Arbeitsplätzen die angezeigte LAN-Adresse und bei aktiviertem Zugriffsschutz den zugehörigen Commander-Zugang ein.
+Im Paket mit Serverkomponente über „Einrichten oder entfernen …“ den Commander-Assistenten öffnen. Die Dienste und Modelle wählen. Für einen reinen KI-Server genügt der Commander-Assistent. Bei Bedarf die LAN-Adresse freigeben und die Verbindung mit einem Token schützen.
 
 ### Wenn macOS den ersten Start blockiert
 
@@ -81,18 +93,18 @@ Die Apps sind lokal signiert. Eine Apple-Notarisierung liegt für diese Ausgabe 
 
 ### Mac aktualisieren oder deinstallieren
 
-Schließen Sie laufende Aufnahmen und beenden Sie die Client-App. Kopieren Sie beim Update die neue **KienzleDoku.app** nach **Programme** und ersetzen Sie die bisherige App. Öffnen Sie zum Aktualisieren des lokalen Servers **Commander installieren.app** aus dem Server-DMG.
-
-Zum Entfernen des Clients wählen Sie in seinen Einstellungen **Client deinstallieren …**. Prüfen Sie den angezeigten Installationsort und bestätigen Sie das Verschieben in den Papierkorb. Sie können dabei zusätzlich Client-Einstellungen und den gespeicherten Commander-Zugang entfernen. Die Deinstallation des lokalen Commanders und die Auswahl seiner Modelldaten erfolgen im Commander-Installer.
+Vor dem Update die Aufnahmen beenden und die Konfiguration sichern. Im Installer die gewünschten Änderungen je Modul auswählen und die Zusammenfassung prüfen. Der Commander-Assistent verwaltet den lokalen Server getrennt von den Arbeitsplatzmodulen.
 
 ## Linux
+
+Für Linux 2.1.5 das Archiv und die zugehörige Prüfsummendatei herunterladen. Der Assistent startet im entpackten Verzeichnis mit `./install_linux.sh`. Mit `./install_linux.sh --self-test` lässt sich die Paketintegrität vorab prüfen.
 
 **Linux-Installer:** Sie wählen die GPU für Whisper, pyannote und das LLM getrennt.
 Large v3 und Large v3 Turbo stehen beide mit INT8/FP32 zur Wahl. Der Installer
 zeigt auch Modelle, deren gemessene Prozessspitze den physischen VRAM der gewählten
 Karte übersteigt. Für Kombinationen verwenden Sie den [VRAM-Rechner](https://kienzledoku.de/benchmarks.html#vram).
 Bei einem Update dient die bisherige GPU als Vorgabe für die lokalen Komponenten.
-Die bestätigte Zuordnung wird anhand der GPU-UUID gespeichert. [Linux-Paketanleitung](../linux/README.md)
+Die bestätigte Zuordnung wird anhand der GPU-UUID gespeichert. [Linux-Paketanleitung](linux-2.1.5.md)
 
 Vorgesehen für **Ubuntu 24.04 oder 26.04 LTS x86_64**. Der lokale KI-Server benötigt eine
 unterstützte NVIDIA-GPU mit Compute Capability 7.5 oder neuer (z. B. GTX 1650, RTX 20) mit mindestens 4 GiB VRAM und 20 GiB RAM,

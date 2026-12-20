@@ -10,20 +10,26 @@ bearbeiten den Entwurf und übernehmen ihn anschließend bewusst in die Patiente
 
 ## Download und Installation
 
-**KienzleDoku 1.9.2** ist für macOS, Ubuntu und Windows verfügbar. KienzleBench 1.4 startet auf dem Mac und unter Linux aus den Record-Einstellungen, unter Windows über das Startmenü. Die Änderungen an Modellauswahl, Speicherverwaltung und Benchmarks stehen im [Änderungsprotokoll](CHANGELOG.md).
+Der gemeinsame Installer richtet je nach Auswahl Arbeitsplatz, Praxisserver oder KI-Server ein. [Anleitung für alle Plattformen](docs/installation.md) · [Änderungsprotokoll](CHANGELOG.md)
 
-| System und Einsatz | Download | Anleitung |
-| --- | --- | --- |
-| Mac mit Intel oder Apple Silicon · Arbeitsplatz an einem vorhandenen Commander | [Universal-Client (DMG)](https://github.com/thomaskien/kienzledoku/releases/download/v1.9.2/KienzleDoku-1.9.2-macOS-Universal-nur-Client.dmg) | [Mac einrichten](docs/installation.md#macos) |
-| Mac mit Apple Silicon · eigener KI-Server, optional auch Arbeitsplatz | [Client und Commander (DMG)](https://github.com/thomaskien/kienzledoku/releases/download/v1.9.2/KienzleDoku-1.9.2-macOS-Apple-Silicon-mit-Serverkomponente.dmg) | [Commander auf dem Mac einrichten](docs/installation.md#commander-auf-apple-silicon-einrichten) |
-| Windows x64 · Client oder Server | [Setup (EXE)](https://github.com/thomaskien/kienzledoku/releases/download/v1.9.2/kienzledoku-1.9.2-windows-x64-setup.exe) · [dasselbe Setup als ZIP](https://github.com/thomaskien/kienzledoku/releases/download/v1.9.2/kienzledoku-1.9.2-windows-x64.zip) | [Windows installieren](docs/installation.md#windows) |
-| Ubuntu 24.04 oder 26.04 LTS x86_64 · Client oder Server | [Installationsarchiv](https://github.com/thomaskien/kienzledoku/releases/download/v1.9.2/kienzledoku-1.9.2-linux-x86_64.tar.gz) | [Linux installieren](docs/installation.md#linux) |
+| Plattform | Download |
+| --- | --- |
+| macOS 2.1.5 · Arbeitsplatz für Intel und Apple Silicon | [Universal-Client (DMG)](https://github.com/thomaskien/kienzledoku/releases/download/v2.1.6/KienzleDoku-2.1.5-macOS-Universal-nur-Client.dmg) |
+| macOS 2.1.5 · Apple Silicon mit lokalem Commander | [Mit Serverkomponente (DMG)](https://github.com/thomaskien/kienzledoku/releases/download/v2.1.6/KienzleDoku-2.1.5-macOS-Apple-Silicon-mit-Serverkomponente.dmg) |
+| Ubuntu 24.04 oder 26.04 LTS · Linux 2.1.5 x86_64 | [Komplettpaket (tar.gz)](https://github.com/thomaskien/kienzledoku/releases/download/v2.1.6/kienzledoku-2.1.5-linux-x86_64.tar.gz) |
+| Windows 2.1.6 x64 · Arbeitsplatz, Server oder beides | [Setup (EXE)](https://github.com/thomaskien/kienzledoku/releases/download/v2.1.6/kienzledoku-2.1.6-windows-x64-setup.exe) · [ZIP-Paket](https://github.com/thomaskien/kienzledoku/releases/download/v2.1.6/kienzledoku-2.1.6-windows-x64.zip) |
 
-**Am Mac zuerst CPython 3.12 installieren.** Beide DMGs enthalten dieselbe `KienzleDoku.app` für Record und Connect. Ziehen Sie sie nach **Programme**. Das Server-DMG enthält zusätzlich **Commander installieren.app** für Apple Silicon ab macOS 14 mit mindestens 16 GB gemeinsamem Arbeitsspeicher.
+[GitHub-Release](https://github.com/thomaskien/kienzledoku/releases/tag/v2.1.6) · [SHA-256-Prüfsummen](https://github.com/thomaskien/kienzledoku/releases/download/v2.1.6/SHA256SUMS) · [Hugging-Face-Zugang für die Sprechertrennung](docs/installation.md#hugging-face-token-einrichten)
+
+**Quellcode der jeweiligen Pakete** · [macOS 2.1.5](https://github.com/thomaskien/kienzledoku/tree/6f838c86446a8aec64b7eed159294166ded5d7ee) · [Linux 2.1.5](https://github.com/thomaskien/kienzledoku/tree/c50c2e9bcdabca57b00301aa2eb5d28921a83bd9) · [Windows 2.1.6](https://github.com/thomaskien/kienzledoku/tree/22f1f6b831e768b6a5c7e55c5b3ccd041e22cfcf)
+
+Für die Installation das passende Paket aus der Tabelle verwenden. Die drei Quellstände enthalten die jeweiligen plattformspezifischen Anpassungen. Der gemeinsame Entwicklungsstand unter `main` führt die Änderungen an Record und Commander zusammen. Die automatisch erzeugten Quellarchive auf der Release-Seite enthalten diesen gemeinsamen Stand.
+
+**Am Mac** die „KienzleDoku Installer.app“ direkt im geöffneten DMG starten. Für Record, Diktat, SMS und die lokale Befundwand wird externes CPython 3.12 benötigt. Der lokale Commander erfordert Apple Silicon und macOS ab 14.
+
+**Bei Nutzung der Datenpflege zuerst den Server auf 1.1.0 aktualisieren**, danach die Arbeitsplätze auf Connect 2.2.0. Bei einer Neueinrichtung ist die IP-Beschränkung der iPad-Verwaltung ausgeschaltet. Ohne Beschränkung kann jeder Rechner mit Zugriff auf den Dienst ohne Verwaltungs-PIN iPads für die gesamte Praxis hinzufügen oder löschen. Bestehende Beschränkungen bleiben beim Update voreingestellt. [Datenpflege einrichten](docs/installation.md#datenpflege-einrichten-oder-aktualisieren)
 
 Für ein Probediktat wählen Sie in den Record-Einstellungen **Testpatient öffnen**. Ein Mikrofon und ein erreichbarer Commander genügen für Aufnahme, Transkription und Dokumentation. Die fiktive Sitzung greift nicht auf T2med zu.
-
-[Release 1.9.2](https://github.com/thomaskien/kienzledoku/releases/tag/v1.9.2) · [SHA-256-Prüfsummen](https://github.com/thomaskien/kienzledoku/releases/download/v1.9.2/SHA256SUMS) · [Hugging-Face-Zugang für die Sprechertrennung](docs/installation.md#hugging-face-token-einrichten)
 
 Der Linux-Kurzaufruf für einen Server lautet:
 

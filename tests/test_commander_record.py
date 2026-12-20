@@ -161,6 +161,14 @@ class CommanderRecordTests(unittest.TestCase):
         self.assertIn('Gemma 4 12B Q8_0', page)
         self.assertIn('Angefordert: Gemma 4 12B Q8_0 · Erstellt mit: Basis', page)
         self.assertIn('Fallback-Hinweis', page)
+        # No worker has enumerated devices. Keep a configured choice distinct
+        # from a deliberate selection of the Windows default.
+        snapshot.update(selected_device='["Diktat & USB", "WASAPI"]', selected_device_name='Diktat & USB')
+        initial = record.page_html(state)
+        self.assertIn('value="[&quot;Diktat &amp; USB&quot;, &quot;WASAPI&quot;]" selected>Diktat &amp; USB', initial)
+        self.assertIn('<option value="">Standardmikrofon</option>', initial)
+        snapshot['selected_device']=''
+        self.assertIn('<option value="" selected>Standardmikrofon</option>',record.page_html(state))
 
 
 if __name__ == '__main__':

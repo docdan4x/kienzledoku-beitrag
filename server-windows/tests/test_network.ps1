@@ -2,6 +2,8 @@
 Set-StrictMode -Version 2
 $root=Split-Path -Parent $PSScriptRoot
 Import-Module (Join-Path $root 'windows/Core.psm1') -Force -DisableNameChecking
+. (Join-Path $root 'windows/CommanderNetwork.ps1')
+function Invoke-KdWait([scriptblock]$Probe,[string]$Label,[int]$Seconds){& $Probe}
 $tokens=$null;$errors=$null
 $ast=[Management.Automation.Language.Parser]::ParseFile((Join-Path $root 'windows/Engine.ps1'),[ref]$tokens,[ref]$errors)
 $definition=$ast.Find({param($n)$n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Set-ServerNetwork'},$true)
@@ -14,12 +16,14 @@ $temporary=Join-Path ([IO.Path]::GetTempPath()) ('kienzledoku-network-'+[guid]::
 function Reset {
     $script:Cfg=[pscustomobject]@{StateDirectory=$temporary;NetworkMode='lan';NetworkAddress='10.0.83.140';NetworkRemove=$false}
     $script:Firewall=$null;$script:Commands=@();$script:Admin=$true;$script:Busy=$false;$script:WrongActiveProfile=$false
-    $script:Created=0;$script:Started=@();$script:Messages=@()
+    $script:forward='none';$script:Created=0;$script:Started=@();$script:Messages=@()
     Remove-Item -LiteralPath (Join-Path $temporary 'network-owned.json') -Force -ErrorAction SilentlyContinue
 }
 function Is-Admin {return $script:Admin}
 function Log([string]$Message){$script:Messages+=$Message}
-function Invoke-Native {param([string]$Exe,[string[]]$Arguments,[switch]$AllowFailure) $script:Commands+=,@($Arguments);if($AllowFailure){return 0}}
+function Invoke-KdNetsh {param([string[]]$Arguments,[switch]$AllowFailure) $script:Commands+=,@($Arguments);$script:forward=if($Arguments[2] -eq 'add'){'local'}else{'none'};if($AllowFailure){return 0}}
+function Get-KdForward($IP){$script:forward}
+function Test-KdListener($IP){return $script:Busy}
 function Start-Service {param([string]$Name) $script:Started+=$Name}
 function Get-NetIPAddress {param([string]$AddressFamily,[string]$IPAddress,[string]$ErrorAction) if($IPAddress -eq '10.0.83.140'){[pscustomobject]@{IPAddress=$IPAddress}}}
 function Get-NetTCPConnection {param([int]$LocalPort,[string]$State,[string]$ErrorAction) if($script:Busy){[pscustomobject]@{LocalAddress='10.0.83.140'}}}
@@ -30,12 +34,13 @@ function Get-NetFirewallRule {
     }
     return $script:Firewall
 }
-function Remove-NetFirewallRule {param([Parameter(ValueFromPipeline=$true)]$InputObject) process{$script:Firewall=$null}}
+function Remove-NetFirewallRule {$script:Firewall=$null}
+function Set-NetFirewallRule { New-NetFirewallRule @settings -DisplayName 'kienzledoku Server (8185)' }
 function New-NetFirewallRule {
     param([string]$Name,[string]$DisplayName,[string]$Direction,[string]$Action,[string]$Enabled,
           [string]$Protocol,[int]$LocalPort,[string]$LocalAddress,[string]$RemoteAddress,[string[]]$Profile)
     $script:Created++
-    $script:Firewall=[pscustomobject]@{Name=$Name;Direction=$Direction;Action=$Action;Enabled=$Enabled;
+    $script:Firewall=[pscustomobject]@{Name=$Name;DisplayName=$DisplayName;Direction=$Direction;Action=$Action;Enabled=$Enabled;
         Protocol=$Protocol;LocalPort=$LocalPort;LocalAddress=$LocalAddress;RemoteAddress=$RemoteAddress;Profile=($Profile -join ', ')}
     return $script:Firewall
 }
@@ -54,11 +59,11 @@ try{
         Assert ($script:Started -contains 'iphlpsvc') 'Forwarding service not started.'
     }
     Case 'Repair replaces the previous private-only rule and preserves its cleanup ownership' {
-        $script:Firewall=[pscustomobject]@{Profile='Private, Domain'}
+        $script:forward='local';$script:Firewall=[pscustomobject]@{Name='kienzledoku-server-8185';DisplayName='kienzledoku Server (8185)';Profile='Private, Domain'}
         Write-Json (Join-Path $temporary 'network-owned.json') @{Address='10.0.83.140';Port=8185}
         Set-ServerNetwork
         Assert-LimitedRule
-        Assert ($script:Commands.Count -eq 2 -and $script:Commands[0][2] -eq 'delete' -and $script:Commands[1][2] -eq 'add') 'Repair did not replace forwarding.'
+        Assert ($script:Commands.Count -eq 0) 'Working portproxy must be reused.'
         Assert ((Read-Json (Join-Path $temporary 'network-owned.json')).FirewallProfile -eq 'Any') 'Ownership record missing.'
     }
     Case 'Switching back to localhost removes owned forwarding and creates no new rule' {
@@ -93,6 +98,11 @@ try{
         $script:WrongActiveProfile=$true;$message=''
         try{Set-ServerNetwork}catch{$message=$_.Exception.Message}
         Assert ($message.Contains('Firewallregel') -and -not ($script:Messages -match 'Firewallregel aktiv')) 'Invalid active profile silently accepted.'
+    }
+    Case 'Foreign forwarding is preserved' {
+        $script:forward='foreign'
+        $failed=$false;try{Set-ServerNetwork}catch{$failed=$true}
+        Assert ($failed -and !$script:Commands.Count) 'Foreign forwarding changed'
     }
     Write-Output "All $script:Passed network regression cases passed (Windows cmdlets simulated; no Windows firewall modified)."
 }finally{Remove-Item -LiteralPath $temporary -Recurse -Force}

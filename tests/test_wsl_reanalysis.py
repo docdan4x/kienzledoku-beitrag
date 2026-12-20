@@ -58,6 +58,9 @@ class LinuxAnalysisTests(unittest.TestCase):
         self.assertEqual({p['id'] for p in profiles},{'@resident','@large','@small'})
         self.assertTrue(all('Sehr gründlich · ' in p['label'] for p in profiles))
         self.assertEqual([p['id'] for p in profiles if p['default']],['@resident'])
+        listing = client.request('/universal/v1/models')['data']
+        self.assertEqual({m['id'] for m in listing}, {p['id'] for p in profiles})
+        self.assertEqual(listing[0]['id'], '@resident')
         self.assertEqual(rt.events,[])
         for selected, expected in [('auto','@resident'),('@small','@small')]:
             _, meta = client.extract('Synthetischer Text',selected,profiles,recording_finalized=True,
@@ -67,6 +70,7 @@ class LinuxAnalysisTests(unittest.TestCase):
         eventually(lambda:cmd.status()['loaded']['llm']=='@resident')
         Path(cfg.profiles['large']['path']).unlink()
         self.assertNotIn('@large',[p['id'] for p in client.profiles()])
+        self.assertNotIn('@large', [m['id'] for m in client.request('/universal/v1/models')['data']])
         with self.assertRaises(InvalidRequest):
             cmd.submit('llm',{},'@foreign')
 

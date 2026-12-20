@@ -1193,6 +1193,13 @@ def page_html(state):
                 label=html.escape(str(device.get("name") or device_index)),
             )
         )
+    # The capture worker lists devices only after the first stream has opened.
+    # An unlisted preference must still be a real option, distinct from "".
+    if selected_device and not any(str(d.get("index")) == selected_device
+                                   for d in speech.get("audio_devices") or []):
+        device_options.append('<option value="%s" selected>%s</option>' % (
+            html.escape(selected_device, quote=True),
+            html.escape(speech.get("selected_device_name") or "Gespeichertes Mikrofon")))
     device_options = "".join(device_options)
 
     requested_label = speech.get('requested_quality_label') or ''
@@ -1849,14 +1856,22 @@ def open_ui_window(url, script_dir, *, foreground=False):
             command.extend([profile, os.path.join(script_dir, 'assets', 'kienzledoku-record.ico')])
         if sys.platform == "darwin" and os.path.isfile(icon_path):
             command.append(icon_path)
-        process = subprocess.Popen(
-            command,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.DEVNULL,
-            # Inherit the launcher's protected log descriptor. Native GTK,
-            # WebKit and bubblewrap failures must remain diagnosable.
-            start_new_session=True,
-        )
+        try:
+            process = subprocess.Popen(
+                command,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.DEVNULL,
+                # Inherit the launcher's protected log descriptor. Native GTK,
+                # WebKit and bubblewrap failures must remain diagnosable.
+                start_new_session=True,
+            )
+        except OSError as exc:
+            if sys.platform != "win32":
+                raise
+            raise RuntimeError(
+                "Windows konnte kienzledoku_window.exe nicht starten (Fehler %s). "
+                "Bitte in Windows-Sicherheit den Schutzverlauf und die Intelligente App-Steuerung prüfen."
+                % (getattr(exc, "winerror", None) or exc.errno)) from None
         # The UI capability must not be readable in another user's process list.
         try:
             if sys.platform == 'win32' and foreground:
@@ -1872,7 +1887,7 @@ def open_ui_window(url, script_dir, *, foreground=False):
         return process, ('native-webview2' if sys.platform == 'win32' else
                          'native-webkit' if sys.platform == 'darwin' else 'native-webkitgtk')
     if sys.platform == 'win32':
-        raise RuntimeError('WebView2-Fenster fehlt. Bitte das vollständige Windows-Paket installieren.')
+        raise RuntimeError('kienzledoku_window.exe fehlt oder ist gesperrt. Bitte den Schutzverlauf in Windows-Sicherheit und das Installationspaket prüfen.')
     if sys.platform == 'darwin' or sys.platform.startswith('linux'):
         raise RuntimeError('Natives Record-Fenster fehlt. Bitte den Plattform-Installer erneut ausführen.')
     opened = webbrowser.open(url, new=1, autoraise=True)
@@ -2046,10 +2061,10 @@ def make_handler(state):
                         state.review_revision += 1
                         if state.patient is None:
                             raise ValueError("Bitte zuerst den Patienten laden/prüfen.")
-                        audio_device = (form.get("audio_device") or [""])[0]
                         diarized_text = (form.get("diarized_text") or [""])[0]
                         state.speech.set_diarized_text(diarized_text)
-                        state.speech.set_audio_device(audio_device)
+                        if "audio_device" in form:
+                            state.speech.set_audio_device(form["audio_device"][0])
                         state.speech.set_quality((form.get('quality') or [None])[0])
                         state.speech.start()
                         state.message = ""
@@ -2457,7 +2472,14 @@ def main():
         from kienzledoku_settings import run_settings
         from kienzledoku_update import Lease
         with Lease(record_config.config_dir() / 'update.lock'):
-            saved = run_settings(no_browser=args.no_browser, window_opener=open_ui_window, setup=args.setup)
+            try:
+                saved = run_settings(no_browser=args.no_browser, window_opener=open_ui_window, setup=args.setup)
+            except RuntimeError as exc:
+                if sys.platform != 'win32' or args.no_browser:
+                    raise
+                import ctypes
+                ctypes.windll.user32.MessageBoxW(None, str(exc), f'kienzledoku record {VERSION}', 0x10)
+                return 1
         if args.settings and saved == 'uninstall':
             return 68  # Native launcher confirms removal after releasing the settings lease.
         if saved == 'test_patient':

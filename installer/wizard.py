@@ -15,6 +15,7 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHand
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 if sys.platform == 'win32':
+    from installer import windows_profiles
     from installer.windows_core import Installer, bootstrap, plan, address, ROOT, Uninstaller
 else:
     from installer.core import Installer, bootstrap, plan, address, ROOT, CATALOG
@@ -44,7 +45,7 @@ def probe(url,token=''):
     fields=list(validate_fields(settings.get('fields')))
     prompt=settings.get('prompt')
     if not isinstance(prompt,str): raise ValueError('Der Commander liefert keinen aktiven Prompt.')
-    return dict(profiles=profiles['data'],fields=fields,prompt=prompt)
+    return dict(profiles=profiles['data'],fields=fields,prompt=prompt,multilingual_prompt=settings.get('multilingual_prompt'))
 
 
 def handler(installer,csrf,uninstaller=None):
@@ -79,16 +80,24 @@ def handler(installer,csrf,uninstaller=None):
             try:
                 if self.headers.get('Transfer-Encoding') or self.headers.get_content_type()!='application/json': raise ValueError('Ungültige Anfrage.')
                 lengths=self.headers.get_all('Content-Length',[])
-                # Two independently editable UTF-8 templates can exceed 128 KiB.
                 path=urlsplit(self.path).path
-                limit = 2*1024*1024 if path in ('/api/validate', '/api/install', '/api/mac-memory') else 128*1024
-                if len(lengths)!=1 or not lengths[0].isdigit() or not 0<int(lengths[0])<=limit: raise ValueError('Ungültige Anfragelänge.')
+                if len(lengths)!=1 or not lengths[0].isdigit() or not 0<int(lengths[0])<= (2*1024*1024 if sys.platform=='win32' or path in ('/api/validate', '/api/install', '/api/mac-memory') else 128*1024): raise ValueError('Ungültige Anfragelänge.')
                 body=json.loads(self.rfile.read(int(lengths[0])))
                 if not isinstance(body,dict): raise ValueError('Ungültige Anfrage.')
                 if path=='/api/mac-memory' and sys.platform != 'win32':
                     # This read-only preview also works with unfinished address and credential fields.
                     self.json(recommendation(body, installer.hw['ram_gib'], CATALOG))
-                elif path=='/api/validate': self.json(plan(body,installer.hw))
+                elif sys.platform=='win32' and path=='/api/certificates':
+                    with operation_lock:
+                        self.json(installer.review.preview(body))
+                elif sys.platform=='win32' and path=='/api/diagnostics':
+                    self.json(installer.save_diagnostics())
+                elif sys.platform=='win32' and path=='/api/profile/export':
+                    self.json(windows_profiles.export_profile(body))
+                elif sys.platform=='win32' and path=='/api/profile/import':
+                    self.json(windows_profiles.import_profile(body))
+                elif path=='/api/validate':
+                    self.json(installer.preview_plan(body) if sys.platform=='win32' else plan(body,installer.hw))
                 elif path=='/api/install':
                     with operation_lock:
                         if uninstaller.snapshot()['running']: raise ValueError('Die Deinstallation läuft bereits.')

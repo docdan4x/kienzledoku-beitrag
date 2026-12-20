@@ -147,6 +147,20 @@
       .choice-card { min-height: 0; }
       .screenshots { grid-template-columns: 1fr; }
     }
+    #welcome-win { margin-bottom:22px }
+    #welcome-win summary, #module-config summary {cursor:pointer;font-weight:600}
+    #inventory p {margin:10px 0}
+    #certificates, #module-panel [id^="guided-"] {border-top:1px solid var(--line);margin-top:22px;padding-top:20px}
+    #tls-list .panel {padding:15px;overflow-wrap:anywhere;white-space:pre-line;font-size:14px}
+    #tls-list .panel div {line-height:1.55;margin:6px 0}
+    #tls-decide {margin-top:14px}
+    #tls-result {margin-top:12px;color:var(--blue-dark)}
+    #edit-plan {flex-wrap:wrap}
+    #preflight {margin:0 0 12px}
+    #module-urls label {margin-top:20px}
+    #guided-network h2 {margin-top:0}
+    #remaining li {margin:10px 0}
+    #profile-file {display:none}
   </style>
 </head>
 <body>
@@ -173,10 +187,57 @@
       <section class="page" data-step="1" aria-labelledby="title-1">
         <h1 id="title-1">Was möchten Sie einrichten?</h1>
         <p class="lead">Wählen Sie, was auf diesem Mac verwendet werden soll. Sie können Client und Server gemeinsam oder getrennt installieren.</p>
+        <div id="welcome-win" class="hidden">
+          <div class="notice" id="preflight"></div>
+          <details class="panel subtle"><summary>Modulübersicht und Voraussetzungen</summary>
+            <div id="inventory"></div><p id="port-hint" class="hint"></p>
+          </details>
+          <label class="field"><span>Vorauswahl für diesen Rechner</span>
+            <select id="preset">
+              <option value="custom">Individuelle Auswahl</option>
+              <option value="practice">Praxisserver mit vier Fachdiensten</option>
+              <option value="ai">KI-Server mit Commander</option>
+              <option value="desk">Arbeitsplatz mit Record und Connect</option>
+              <option value="both">Server und Arbeitsplatz mit Commander und Record</option>
+            </select>
+          </label>
+          <div class="inline-actions" style="margin:12px 0">
+            <button type="button" class="button hidden" id="resume-plan">Letzte Auswahl wiederaufnehmen</button>
+            <button type="button" class="button" id="load-profile">Profil laden</button>
+            <button type="button" class="button" id="save-profile">Profil speichern</button>
+            <input id="profile-file" type="file" accept=".json" hidden>
+          </div>
+          <p id="profile-note" class="hint" role="status">Profile enthalten Modulauswahl und Adressen. Zugänge, Pins, lokale Geräte und Löschaufträge bleiben außen vor.</p>
+        </div>
         <div class="card-grid" id="mode-cards">
           <label class="choice-card"><input type="radio" name="mode" value="combined"><strong>Client und Server</strong><small>Empfohlen für einen einzelnen Mac: Aufnahme, Dokumentation und lokale Verarbeitung.</small></label>
           <label class="choice-card"><input type="radio" name="mode" value="client"><strong>Nur Client</strong><small>Aufnahme auf diesem Mac; die Verarbeitung übernimmt ein vorhandener Server.</small></label>
           <label class="choice-card"><input type="radio" name="mode" value="server"><strong>Nur Server</strong><small>Dieser Mac stellt Verarbeitung für andere Arbeitsplätze bereit.</small></label>
+        </div>
+        <div class="panel hidden" id="suite">
+          <div id="workstation-options">
+            <h2>Arbeitsplatz mit Connect 2.2.0</h2>
+            <div class="radio-row">
+              <label><input id="record" type="checkbox"> Record</label>
+              <label><input id="diktat" type="checkbox"> Diktat 1.1 mit Record</label>
+              <label><input id="sms" type="checkbox"> SMS 2.1.2</label>
+            </div>
+            <div class="radio-row" id="workstations"></div>
+          </div>
+          <div id="service-options">
+            <h2>Server als Windows-Dienst</h2>
+            <p class="hint">Start beim Hochfahren ohne Anmeldung. Das Setup richtet das lokale Dienstkonto KDService ein. Eine bisherige WSL-Installation wird gesichert übernommen.</p>
+            <div class="radio-row"><label><input id="commander" type="checkbox"> Commander 2.1.6 mit KI-Diensten</label></div>
+            <div class="radio-row" id="services"></div>
+            <label class="field"><span>Lokaler Serverordner, z. B. D:\kienzledoku</span><input id="install_directory" type="text"></label>
+            <div id="download-options">
+              <label class="field"><span>Neue Modelldownloads</span><select id="keep_downloads"><option value="no">Modelle nur in WSL behalten</option><option value="yes">Modelle zusätzlich unter Windows behalten</option></select></label>
+              <label class="field"><span>Windows-Modellordner</span><input id="cache_directory" type="text" readonly></label>
+              <p class="hint" id="archive-info"></p>
+            </div>
+          </div>
+          <div id="role-maintenance"></div>
+          <p class="hint">Mit Record oder Commander wird KienzleBench 1.4 im Startmenü eingerichtet. Die systemweite Einrichtung erfordert Administratorrechte.</p>
         </div>
         <div class="panel" id="server-role-panel">
           <h2 style="margin-top:0">Aufgabe des Servers</h2>
@@ -212,6 +273,86 @@
             <label class="field"><span>Token <span class="hint" style="display:inline">(optional)</span></span><input type="password" id="commander_token" autocomplete="new-password" spellcheck="false"></label>
           </div>
         </div>
+        <div class="panel hidden" id="module-panel">
+          <h2>Connect und Fachmodule</h2>
+          <label class="field"><span>T2med-CDN-Port</span><input id="cdn_port" type="number" min="1" max="65535"></label>
+          <label class="field" id="ws-ca"><span>T2med-CA für Connect am Arbeitsplatz (optional)</span><input id="ca_file" type="text"></label>
+          <div id="certificates">
+            <h3>T2med-Zertifikate</h3>
+            <p class="hint">Vergleichen Sie die SHA-256-Fingerabdrücke für FHIR und CDN mit den Angaben Ihrer Serveradministration. Eine Freigabe gilt nur für die angezeigte Adresse und den Port.</p>
+            <button class="button" id="check-tls" type="button">FHIR und CDN prüfen</button>
+            <div id="tls-list"></div>
+            <div id="tls-decide" class="hidden">
+              <label class="check-line hidden" id="tls-both-line"><input id="tls-both" type="checkbox"> Beide identischen Zertifikate gemeinsam auswählen</label>
+              <div class="inline-actions">
+                <button class="button primary" id="pin-tls" type="button">Auswahl nach Abgleich freigeben</button>
+                <button class="button" id="keep-tls" type="button">Ohne neue Pins fortfahren</button>
+              </div>
+            </div>
+            <p class="hint" role="status" id="tls-result"></p>
+          </div>
+          <div id="guided-network">
+            <h2>Fachdienste im Praxisnetz</h2>
+            <label class="field"><span>Lokale IPv4-Adresse und Netz</span><select id="adapter"></select></label>
+            <p class="hint">Die Auswahl gilt für die lokalen Fachdienste. Sie können vorgeschlagene Serveradressen einzeln ändern.</p>
+          </div>
+          <div id="guided-ocr">
+            <h3>OCR einrichten</h3>
+            <label class="field"><span>Dokumente in T2med übernehmen</span><select id="ocr-mode"><option value="">Bisherige Einstellung, bei neuer Einrichtung Einzelbestätigung</option><option value="write">Schreiben mit Einzelbestätigung</option><option value="read">Nur lesen</option></select></label>
+          </div>
+          <div id="guided-befundwand">
+            <h3>Befundwand einrichten</h3>
+            <p class="hint">Der eigene Apache-Dienst in WSL stellt die Befundwand über HTTPS auf Port 8445 bereit. Die Ports 80 und 443 bleiben frei für andere Webserver.</p>
+            <label class="field"><span>Erlaubte Praxisnetze, durch Komma getrennt</span><input id="networks" type="text" placeholder="192.168.10.0/24"></label>
+          </div>
+          <div id="guided-datenpflege">
+            <h3>Datenpflege 1.1.0</h3>
+            <p class="hint">Zuerst den Datenpflege-Server auf 1.1.0 aktualisieren. Eine feste oder im Router reservierte IP wird empfohlen. Eigene HTTPS-Ports bleiben erhalten.</p>
+            <div id="dp-server">
+              <div class="radio-row"><label><input id="dp-restrict" type="checkbox"> iPad-Verwaltung auf bestimmte IP-Adressen oder Netze beschränken</label></div>
+              <p id="dp-open" class="hint">Ohne Beschränkung können alle Rechner mit Zugriff auf den Datenpflege-Dienst ohne PIN praxisweit iPads hinzufügen oder löschen.</p>
+              <label class="field hidden" id="dp-allowlist"><span>Erlaubte IPv4-Adressen oder Netze, durch Komma getrennt</span>
+                <input id="dp-ips" type="text" placeholder="192.168.1.10, 192.168.2.0/24">
+                <small>Diese Rechner können ohne PIN iPads hinzufügen und löschen. Eine einzelne IP gilt nur für diesen Rechner. Mit /24 wird das ganze Netz freigegeben. Die Zusammenfassung zeigt die berechneten Netze.</small>
+              </label>
+            </div>
+            <div id="dp-client"><p class="hint">iPads und Standardgerät in Connect einrichten. Bei aktiver IP-Beschränkung die Arbeitsplatz-IP am Datenpflege-Server freigeben. Bei einem eigenen Zertifikat eine CA-Datei wählen oder in Connect den geprüften Fingerabdruck bestätigen.</p>
+              <label class="field"><span>CA-Datei für Datenpflege (optional)</span><input id="dp-ca" type="text" placeholder="Vorhandene Einstellung behalten"></label>
+            </div>
+          </div>
+          <div id="guided-sumup">
+            <h3>SumUp einrichten</h3>
+            <label class="field"><span>Betriebsart</span><select id="payment">
+              <option value="existing">Vorhandene Einstellungen beibehalten</option>
+              <option value="mock">Simulation ohne Zahlung und T2med-Eintrag</option>
+              <option value="live">Live mit Terminal und T2med</option>
+              <option value="later">SumUp später einrichten</option>
+            </select></label>
+            <div id="practice-info">
+              <label class="field"><span>Praxisname für die Belege</span><input id="practice-name" type="text"></label>
+              <div class="row"><label class="field"><span>Straße mit Hausnummer</span><input id="practice-street" type="text"></label>
+              <label class="field"><span>PLZ und Ort</span><input id="practice-city" type="text"></label></div>
+            </div>
+            <div id="terminal-info">
+              <label class="field"><span>App-ID</span><input id="app_id" type="text" value="de.kienzle.sumup"></label>
+              <div class="row">
+                <label class="field"><span>Händlercode</span><input id="merchant_code" type="text"></label>
+                <label class="field"><span>Terminal-ID</span><input id="reader_id" type="text"></label>
+                <label class="field"><span>API-Key</span><input id="sumup-api" type="password" autocomplete="new-password"></label>
+                <label class="field"><span>Affiliate-Key</span><input id="sumup-affiliate" type="password" autocomplete="new-password"></label>
+              </div>
+            </div>
+          </div>
+          <div id="module-urls"></div>
+          <div id="module-config">
+            <p class="hint">Die Fachdienste verwenden die gewählte Praxis-IP und ein gespiegeltes WSL-Netz. OCR schreibt bei Neueinrichtung mit Einzelbestätigung. Bei Updates bleibt die Betriebsart erhalten.</p>
+            <details id="advanced-json"><summary>Erweitert · Moduleinstellungen</summary>
+            <label class="field"><span>Weitere Moduleinstellungen als JSON</span><textarea id="module_settings" rows="6" spellcheck="false"></textarea></label>
+            <details><summary>Beispiele für Befundwand, Datenpflege und SumUp</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere" id="suite-example"></pre><p>Nur benötigte Abschnitte übernehmen und Beispieldaten ersetzen. SumUp im Beispiel verwendet den Testbetrieb. Keine Zugänge hier eintragen.</p></details>
+            </details>
+            <label class="field" id="sumup-keys"><span>SumUp-Zugänge zu secretRefs als JSON (optional)</span><input id="module_keys" type="password" autocomplete="new-password"></label>
+          </div>
+        </div>
         <div id="server-connections">
           <div class="panel">
             <h2 style="margin-top:0">Zugriff auf diesen Server</h2>
@@ -220,7 +361,7 @@
               <label><input type="radio" name="network" value="lan"> Im Praxisnetz (LAN)</label>
             </div>
             <label class="field"><span>Serveradresse</span><input type="text" id="listen_host" autocomplete="off" spellcheck="false"><small>Für das Praxisnetz normalerweise 0.0.0.0.</small></label>
-            <div class="switch-line"><div><strong>Zugriff mit Token schützen</strong><small>Gilt auch für den aktiven Universalzugang unter /universal/v1. Ohne Token können alle erreichbaren Geräte Anfragen stellen.</small></div><label class="check-line"><input type="checkbox" id="auth_enabled"><span>Aktiv</span></label></div>
+            <div class="switch-line"><div><strong>Zugriff mit Token schützen</strong><small>Für „Nur auf diesem Mac“ optional, im Praxisnetz empfohlen.</small></div><label class="check-line"><input type="checkbox" id="auth_enabled"><span>Aktiv</span></label></div>
             <div id="server-token-area" class="hidden">
               <label class="field"><span>Server-Token</span><input type="password" id="server_token" autocomplete="new-password" spellcheck="false"></label>
               <button type="button" class="button" id="generate-token">Sicheren Token erzeugen</button>
@@ -261,14 +402,14 @@
             <div class="switch-line"><div><strong>Speichernutzung</strong><small>Seriell spart Arbeitsspeicher; parallel beschleunigt Wechsel bei genügend RAM.</small></div><div class="radio-row"><label><input type="radio" name="memory_mode" value="serial"> Seriell</label><label><input type="radio" name="memory_mode" value="parallel"> Parallel</label></div></div>
           </div>
         </div>
-        <div class="panel hidden" id="model-options">
+        <div class="panel hidden" id="windows-model-options">
           <label class="field"><span>Standardstufe für neue Aufnahmen</span><select id="default_model"></select></label>
-          <label class="field" id="reanalysis-policy"><span>Audio-Modelle beim Modellwechsel für eine Nachanalyse</span><select id="reanalysis_unload"><option value="if_needed">Bei knappem Arbeitsspeicher entladen</option><option value="always">Bei jedem Wechsel gemäß Betriebsart entladen</option></select><small>Die automatische Prüfung berücksichtigt den freien und inaktiven gemeinsamen Arbeitsspeicher des Mac und 1.024 MiB Reserve.</small></label>
+          <label class="field" id="reanalysis-policy"><span>Audio-Modelle beim Modellwechsel für eine Nachanalyse</span><select id="reanalysis_unload"><option value="if_needed">Bei knappem Grafikspeicher entladen</option><option value="always">Bei jedem Wechsel gemäß Betriebsart entladen</option></select><small>Die automatische Prüfung berücksichtigt die freie Kapazität der LLM-Grafikkarte und 1.024 MiB Reserve.</small></label>
           <label class="field" id="parallel-model-field"><span>Parallel vorgehaltenes LLM</span><select id="parallel_model"></select><small>Dieses Modell bleibt geladen. Andere installierte Modelle werden bei Bedarf seriell verwendet.</small></label>
         </div>
-        <div class="notice hidden" id="inventory-unavailable">Der Bestand konnte nicht gelesen werden. Vorhandene Modelle werden beibehalten.</div>
-        <div class="panel hidden" id="model-cleanup">
-          <h2>Abgewählte Modelle entfernen</h2>
+        <div class="notice hidden" id="inventory-unavailable">Der Bestand in WSL konnte nicht gelesen werden. Vorhandene Modelle werden beibehalten.</div>
+        <div class="panel hidden" id="windows-model-cleanup">
+          <h2>Abgewählte Modelle aus WSL entfernen</h2>
           <div id="cleanup-choices"></div>
           <label class="check-line hidden" id="cleanup-confirm-row"><input type="checkbox" id="cleanup_confirmed"><span>Die markierten Modelldateien nach erfolgreicher Installation endgültig entfernen.</span></label>
         </div>
@@ -298,19 +439,17 @@
         <details class="panel" id="windows-advanced"><summary>Windows / WSL: Speicher, Modellquellen und Prüfungen</summary>
           <div class="row"><label class="field"><span>WSL-Arbeitsspeicher</span><select id="wsl_ram_gib"><option value="16">16 GB</option><option value="24">24 GB</option><option value="28">28 GB</option><option value="32">32 GB</option></select><small>Mindestens 4 GB bleiben für Windows frei.</small></label></div>
           <label class="field"><span>Audiocache</span><select id="audio_cache"><option value="ram">Im Arbeitsspeicher</option><option value="disk">Whisper-SSD-Sparmodus</option></select></label>
-          <label class="field"><span>Lokales Modellarchiv / Downloads</span><input type="text" id="cache_directory"></label>
-          <label class="field"><span>Weitere Modellquellen (eine pro Zeile)</span><textarea id="sources"></textarea></label>
-          <label class="field"><span>Lokaler Installationsordner</span><input type="text" id="install_directory"></label>
-          <label class="check-line field"><input type="checkbox" id="autostart"> Server bei Windows-Anmeldung starten</label>
+          <label class="field"><span>Weitere Modellquellen (eine pro Zeile, bleiben unverändert)</span><textarea id="sources"></textarea></label>
+          <input type="checkbox" id="autostart" checked hidden>
           <label class="check-line field"><input type="checkbox" id="verify"> Synthetische Serverprüfung durchführen</label>
-          <label class="check-line field"><input type="checkbox" id="verify_models"> Modell-Prüfsummen kontrollieren; vorhandene Prüfnachweise wiederverwenden</label>
+          <label class="check-line field"><input type="checkbox" id="verify_models" checked disabled> Modell-Prüfsummen kontrollieren und vorhandene Prüfnachweise wiederverwenden</label>
           <label class="check-line field"><input type="checkbox" id="recheck_models"> Alle Modell-Prüfsummen erneut berechnen</label>
-          <label class="check-line field"><input type="checkbox" id="cleanup_staging"> Zugeordnete Zwischenkopien nach erfolgreicher Installation entfernen</label>
+          <input type="checkbox" id="cleanup_staging" hidden>
         </details>
       </div>
       <section class="page" data-step="4" aria-labelledby="title-4">
         <h1 id="title-4">Dokumentation anpassen</h1>
-        <p class="lead">Wählen Sie die Dokumentationsfelder und bearbeiten Sie die beiden Prompts unabhängig voneinander.</p>
+        <p class="lead">Wählen Sie die Abschnitte der Dokumentation. Der Standardprompt kann jederzeit wiederhergestellt werden.</p>
         <div id="remote-config" class="notice hidden">
           <strong>Zentrale Einstellungen</strong>
           <p class="hint">Felder und Prompt werden vom verbundenen Commander bereitgestellt und sind hier nur lesbar.</p>
@@ -322,13 +461,13 @@
           <div id="field-list" class="field-list"></div>
         </div>
         <div class="panel">
-          <div id="prompt-encoding-notice" class="notice hidden" role="status">Ein gespeicherter Standardprompt enthielt falsch kodierte Umlaute. Hier ist die korrigierte Vorlage vorbelegt; sie wird beim Abschluss der Serverinstallation übernommen.</div>
-          <label class="field"><span>Prompt für die Dokumentation auf Deutsch</span><textarea id="prompt" spellcheck="true"></textarea></label>
+          <div id="prompt-encoding-notice" class="notice hidden" role="status">Der bisherige Standardprompt wurde aktualisiert. Hier ist die korrigierte Vorlage vorbelegt; sie wird beim Abschluss der Serverinstallation übernommen.</div>
+          <label class="field"><span>Prompt für die Dokumentation</span><textarea id="prompt" spellcheck="true"></textarea></label>
           <div class="inline-actions"><button type="button" class="button" id="reset-prompt">Standardprompt wiederherstellen</button><span class="hint" id="prompt-mode-hint"></span></div>
-        </div>
-        <div class="panel" id="multilingual-panel">
-          <label class="field"><span>Prompt für mehrsprachige Gespräche</span><textarea id="multilingual_prompt" spellcheck="true" maxlength="200000"></textarea></label>
-          <div class="inline-actions"><button type="button" class="button" id="reset-multilingual">Mehrsprachige Vorlage wiederherstellen</button></div>
+          <div id="multilingual-panel" class="hidden">
+            <label class="field"><span>Prompt für mehrsprachige Gespräche</span><textarea id="multilingual_prompt" spellcheck="true"></textarea></label>
+            <div class="inline-actions"><button type="button" class="button" id="reset-multilingual">Mehrsprachigen Standardprompt wiederherstellen</button></div>
+          </div>
         </div>
       </section>
 
@@ -337,6 +476,12 @@
         <p class="lead">Prüfen Sie die Auswahl. Erst mit „Installieren“ werden Dateien geladen und Änderungen vorgenommen.</p>
         <div id="validation-error" class="notice error hidden" role="alert"></div>
           <div id="validation-support" class="hidden"><details><summary>Technische Details</summary><pre class="logs" id="validation-details"></pre></details><button type="button" class="button copy-button" data-copy-target="validation-details">Fehlerdetails kopieren</button></div>
+        <div class="inline-actions hidden" id="edit-plan">
+          <button type="button" class="button" data-edit="1">Komponenten ändern</button>
+          <button type="button" class="button" data-edit="2">Verbindungen ändern</button>
+          <button type="button" class="button" data-edit="3">Modelle ändern</button>
+          <button type="button" class="button" data-edit="4">Dokumentation ändern</button>
+        </div>
         <ul id="summary-list" class="summary-list"></ul>
         <p id="download-size" class="download-size"></p>
         <div class="notice">Passwörter und Tokens werden aus Sicherheitsgründen nicht in dieser Übersicht angezeigt.</div>
@@ -351,11 +496,26 @@
           <pre class="logs" id="install-logs" aria-label="Installationsprotokoll"></pre>
           <div id="install-error" class="notice error hidden" role="alert"></div>
           <div id="install-support" class="hidden"><details><summary>Technische Details</summary><pre class="logs" id="install-details"></pre></details><button type="button" class="button copy-button" data-copy-target="install-details">Fehlerdetails kopieren</button></div>
-          <div class="inline-actions"><button type="button" class="button danger" id="cancel-install">Installation abbrechen</button><button type="button" class="button primary hidden" id="retry-install">Einstellungen korrigieren</button></div>
+          <div class="hidden" id="recover-actions">
+            <p id="recovery-step" class="hint" role="status"></p>
+            <div class="inline-actions">
+              <button type="button" class="button primary" id="retry-step">Schritt erneut versuchen</button>
+              <button type="button" class="button" id="save-diagnostics">Diagnose speichern …</button>
+              <button type="button" class="button" id="resume-later">Später fortsetzen</button>
+            </div>
+            <p class="hint" id="saved-diagnostics" role="status"></p>
+          </div>
+          <div class="inline-actions"><button type="button" class="button danger" id="cancel-install" >Installation abbrechen</button><button type="button" class="button primary hidden" id="retry-install">Einstellungen korrigieren</button></div>
         </div>
         <div id="install-finished" class="hidden">
           <div class="success-mark" aria-hidden="true">✓</div>
           <h1>Installation abgeschlossen</h1>
+          <div id="win-finish" class="panel hidden"><h3>Nächste Schritte</h3><ul id="remaining"></ul><button type="button" class="button" id="save-final">Diagnose speichern …</button><p class="hint" id="saved-final" role="status"></p></div>
+          <div id="windows-microphone" class="panel hidden">
+            <h2>Mikrofon einrichten</h2>
+            <p>Wir empfehlen, das Diktiermikrofon unter Windows → Einstellungen → System → Sound → Eingabe als Standard auszuwählen. Lassen Sie in Record „Standardmikrofon“ ausgewählt oder das Mikrofonfeld leer.</p>
+            <button type="button" id="open-sound" class="button">Windows-Soundeinstellungen öffnen</button>
+          </div>
           <p class="lead">kienzledoku ist eingerichtet. Die folgenden Angaben helfen beim ersten Start.</p>
           <div id="server-finish" class="panel hidden">
             <h2 style="margin-top:0">Serververbindung</h2>
@@ -430,6 +590,7 @@
   </div>
   <footer>
     <span id="footer-status" role="status"></span>
+    <button type="button" class="button linklike hidden" id="abort-setup">Abbrechen</button>
     <button type="button" class="button" id="back">Zurück</button>
     <button type="button" class="button primary" id="next">Weiter</button>
     <button type="button" class="button primary hidden" id="finish-close">Fenster schließen</button>
@@ -456,7 +617,372 @@
   function selected(name) { const element = document.querySelector('input[name="' + name + '"]:checked'); return element ? element.value : ''; }
   function setRadio(name, value) { const element = document.querySelector('input[name="' + name + '"][value="' + CSS.escape(value) + '"]'); if (element) element.checked = true; }
   function includesClient() { return config.mode === 'combined' || config.mode === 'client'; }
-  function includesServer() { return config.mode === 'combined' || config.mode === 'server'; }
+  const modulePorts={ocr:8443,datenpflege:8444,befundwand:8445,sumup:8446};
+  const moduleNames={ocr:'OCR 4.1.1',datenpflege:'Datenpflege 1.1.0',befundwand:'Befundwand 1.6.4',sumup:'SumUp 1.5.2'};
+  let review=null, reviewSeq=0, deferred=false, lastHost='', lastNet='';
+  const needsT2med=()=>includesClient() || config.services.length>0;
+  const hasService=key=>config.mode!=='client' && config.services.includes(key);
+  const hasDesk=key=>includesClient() && config.workstations.includes(key);
+  function showWinOptions(){
+    const local=config.mode!=='client' && config.services.length>0;
+    show('#certificates',needsT2med());
+    show('#guided-network',local);
+    show('#guided-ocr',hasService('ocr'));
+    show('#guided-befundwand',hasService('befundwand'));
+    show('#guided-sumup',hasService('sumup'));
+    show('#guided-datenpflege',hasDesk('datenpflege')||hasService('datenpflege'));
+    show('#dp-server',hasService('datenpflege'));show('#dp-client',hasDesk('datenpflege'));
+    show('#practice-info',['mock','live'].includes($('#payment').value));
+    show('#terminal-info',$('#payment').value==='live');
+    show($('#listen_host').closest('.field'),includesServer());
+    show($('#server-connections').firstElementChild,includesServer());
+    show($('#client-connections .radio-row'),includesClient() && config.record);
+  }
+
+  function suggestNetwork(host){
+    const net=bootstrap.hardware.networks.find(item=>item.ip===host)?.network||'';
+    const field=$('#networks');
+    if(!field.value || (lastNet && field.value===lastNet)) field.value=net;
+    for(const [key,port] of Object.entries(modulePorts)){
+      const input=$('#'+key+'-url');
+      if(hasService(key) && host && (!input.value || input.value==='https://'+lastHost+':'+port)){
+        input.value='https://'+host+':'+port;
+      }
+    }
+    lastHost=host;lastNet=net;
+    $('#adapter').value=host;
+    $('#listen_host').value=host;
+    syncConfig();
+  }
+
+  function forgetReview(){
+    reviewSeq++;review=null;config.tls_review=null;validated=false;
+    $('#tls-list').replaceChildren();$('#tls-both').checked=false;
+    show('#tls-decide',false);$('#check-tls').disabled=false;setText('#tls-result','');
+  }
+  async function checkTls(){
+    syncConfig();forgetReview();
+    const seq=reviewSeq;
+    $('#check-tls').disabled=true;setText('#tls-result','FHIR und CDN werden geprüft …');
+    try{
+      const data=await api('/api/certificates',{method:'POST',body:{mode:config.mode,services:config.services,t2med_url:config.t2med_url,cdn_port:config.cdn_port,ca_file:config.ca_file}});
+      if(seq!==reviewSeq) return;
+      review=data;
+      const [a,b]=data.reports;
+      for(const report of data.reports){
+        const div=document.createElement('div');div.className='panel subtle';
+        const title=document.createElement('strong');
+        title.textContent=(report.module==='t2med'?'FHIR':'CDN')+' · '+report.address;
+        div.append(title);
+        const info=document.createElement('div');
+        const date=value=>new Date(value).toLocaleString('de-DE');
+        info.textContent=report.error || [report.subject,'Aussteller · '+report.issuer,
+          'Gültig von '+date(report.not_before)+' bis '+date(report.not_after),
+          'SHA-256 · '+report.sha256,report.result].join('\n');
+        div.append(info);
+        if(report.previous){
+          const warning=document.createElement('p');
+          const match=report.previous===report.sha256;
+          warning.className=match?'hint':'notice error';
+          warning.textContent=match?'Gespeicherter Fingerabdruck bestätigt.':'Achtung, die bisherige Bindung weicht ab. Bisheriger SHA-256 · '+report.previous;
+          div.append(warning);
+        }
+        if(!report.error && report.can_pin){
+          const row=document.createElement('label'), box=document.createElement('input');
+          row.className='check-line';box.type='checkbox';box.value=report.module;
+          box.onchange=()=>{$('#tls-both').checked=$$('#tls-list input:checked').length===2;clearDecision();};
+          row.append(box,report.service_only?' Zusätzlich für die WSL-Dienste freigeben':report.previous && report.previous!==report.sha256?' Bisherigen Pin ersetzen':' Zertifikat pinnen');div.append(row);
+        }
+        $('#tls-list').append(div);
+      }
+      show('#tls-both-line',Boolean(a.can_pin && b.can_pin && a.sha256 && a.sha256===b.sha256));
+      show('#tls-decide',true);clearDecision();
+    }catch(error){ if(seq===reviewSeq) setText('#tls-result',error.message); }
+    finally{if(seq===reviewSeq) $('#check-tls').disabled=false;}
+  }
+  function clearDecision(){
+    config.tls_review=null;validated=false;$('#pin-tls').disabled=!$('#tls-list input:checked');
+    setText('#tls-result',review.reports.every(r=>r.allowed)?'Bitte die Auswahl bestätigen.':'Ohne gültige Freigabe bleiben betroffene Verbindungen gesperrt.');
+  }
+  function decideTls(keep){
+    const modules=keep?[]:$$('#tls-list input:checked').map(i=>i.value);
+    if(keep) for(const box of $$('#tls-list input, #tls-both'))box.checked=false;
+    if(!review || (!keep&&!modules.length)) return;
+    config.tls_review={id:review.id,modules};validated=false;
+    $('#pin-tls').disabled=keep;
+    setText('#tls-result',keep?'Bestätigt. Es wird kein neuer Pin gespeichert.':'Bestätigt. Die ausgewählten Zertifikate werden beim Installieren erneut geprüft.');
+  }
+
+  function loadSelection(values){
+    Object.assign(config,clone(values));forgetReview();deferred=false;
+    setRadio('mode',config.mode);
+    for(const k of ['record','commander','diktat','sms']) $('#'+k).checked=config[k];
+    for(const group of ['workstations','services']){
+      for(const input of $$('#'+group+' input'))input.checked=config[group].includes(input.value);
+    }
+    for(const input of $$('#role-maintenance select'))input.value='keep';
+    for(const input of $$('#cleanup-choices input'))input.checked=false;
+    config.cleanup_models=[];config.cleanup_confirmed=false;
+    for(const key in modulePorts)$('#'+key+'-url').value=config.module_urls[key];
+    for(const key of ['t2med_url','cdn_port'])$('#'+key).value=config[key];
+    $('#keep_downloads').value=config.keep_downloads?'yes':'no';
+    $('#module_keys').value=$('#sumup-api').value=$('#sumup-affiliate').value='';
+    $('#cleanup_confirmed').checked=false;
+    syncConfig();applyVisibility();renderFields();
+    setText('#profile-note','Auswahl übernommen. Bitte Adressen, Geräte und Zugänge prüfen und die Zertifikate erneut bestätigen.');
+  }
+  function initAssistant(){
+    show('#welcome-win',true);show('#edit-plan',true);
+    const h=bootstrap.hardware,inv=bootstrap.overview;
+    if(!h.networks.length)$('#adapter').add(new Option('Keine lokale IPv4-Adresse erkannt',''));
+    const gpu=h.gpus.map(g=>g.Name).join(', ') || 'Keine NVIDIA-GPU erkannt';
+    setText('#preflight','Windows Build '+inv.build+' · '+h.ram_gib+' GB RAM · '+gpu+' · '+(h.server_supported?'Commander möglich':'Commander-Voraussetzungen prüfen'));
+    for(const [label,items,disabled] of [['Arbeitsplatz',inv.installed.workstations,inv.inactive],['Dienste',inv.installed.services,inv.disabled]]){
+      const p=document.createElement('p');
+      p.textContent=label+' · '+(items.map(k=>(moduleNames[k]||k)+(disabled.includes(k)?' (deaktiviert)':'')).join(', ') || 'Keine Module erkannt');
+      $('#inventory').append(p);
+    }
+    setText('#port-hint',(inv.commander?'Commander installiert. ':'')+(inv.ports_known?'Belegte Ports werden mit der Auswahl abgeglichen.':'Die Windows-Portbelegung konnte nicht gelesen werden. Die Prüfung in WSL bleibt aktiv.'));
+    for(const row of h.networks)$('#adapter').add(new Option([row.ip,row.interface,row.network].filter(Boolean).join(' · '),row.ip));
+    $('#adapter').value=config.listen_host;
+    $('#adapter').onchange=()=>suggestNetwork($('#adapter').value);
+    $('#listen_host').onchange=()=>suggestNetwork($('#listen_host').value);
+    $('#preset').onchange=()=>{
+      const preset=$('#preset').value;
+      if(preset==='custom')return;
+      const practice=preset==='practice', desk=preset==='desk';
+      loadSelection({mode:desk?'client':preset==='both'?'combined':'server',record:desk||preset==='both',
+        commander:preset==='ai'||preset==='both'||(practice&&inv.commander),
+        services:practice?Object.keys(modulePorts):[],workstations:[],sms:false,diktat:false});
+    };
+    for(const el of [$('#suite'),$('#mode-cards')]) el.addEventListener('change',()=>{$('#preset').value='custom';forgetReview();});
+    show('#resume-plan',!!bootstrap.resume);
+    if(bootstrap.recovery){
+      setText('#profile-note','Unterbrochen bei „'+bootstrap.recovery.step+'“. Bereits erledigte Schritte werden vor dem Fortsetzen geprüft.');
+    }
+    $('#resume-plan').onclick=()=>loadSelection(bootstrap.resume);
+    $('#save-profile').onclick=async()=>{
+      try{
+        syncConfig();
+        const data=await api('/api/profile/export',{method:'POST',body:config});
+        const link=document.createElement('a');
+        link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+        link.download='KienzleDoku-Windows-2.1.6.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+      }catch(e){setText('#profile-note',e.message);}
+    };
+    $('#load-profile').onclick=()=>$('#profile-file').click();
+    $('#profile-file').onchange=async e=>{
+      const file=e.target.files[0];if(!file)return;
+      try{
+        if(file.size>16384)throw Error('Die Profildatei ist zu groß.');
+        const raw=JSON.parse(await file.text());
+        loadSelection(await api('/api/profile/import',{method:'POST',body:raw}));
+      }catch(error){setText('#profile-note',error instanceof SyntaxError?'Die Datei ist kein gültiges Profil.':error.message);}
+      finally{e.target.value='';}
+    };
+    for(const input of $$('#services input[value="sumup"], #workstations input[value="sumup"]'))input.addEventListener('change',()=>{
+      if(input.checked){deferred=false;if($('#payment').value==='later')$('#payment').value='mock';}
+    });
+    for(const input of $$('#t2med_url,#cdn_port,#ca_file'))input.addEventListener('input',forgetReview);
+    $('#t2med_url').placeholder='T2med-Server oder vollständige FHIR-Adresse';
+    $('#t2med_url').addEventListener('change',()=>{
+      const v=$('#t2med_url').value.trim();
+      if(/^[a-z0-9.-]+(:\d+)?$/i.test(v))$('#t2med_url').value='https://'+v+(v.includes(':')?'':':16567')+'/aps/fhir/api/r4';
+    });
+    $('#check-tls').onclick=checkTls;
+    $('#tls-both').onchange=()=>{ for(const box of $$('#tls-list input'))box.checked=$('#tls-both').checked;clearDecision(); };
+    $('#pin-tls').onclick=()=>decideTls(false);$('#keep-tls').onclick=()=>decideTls(true);
+    $('#payment').onchange=()=>{
+      if($('#payment').value!=='live')$('#sumup-api').value=$('#sumup-affiliate').value=$('#module_keys').value='';
+      showWinOptions();validated=false;
+    };
+    $('#payment option[value="existing"]').disabled=!inv.installed.services.includes('sumup');
+    $('#payment').value=inv.installed.services.includes('sumup')?'existing':'mock';
+    $('#abort-setup').onclick=closeInstallerWindow;
+    for(const button of $$('#edit-plan button'))button.onclick=()=>{
+      currentStep=Number(button.dataset.edit);validated=false;renderStep();
+    };
+    for(const [k,text] of Object.entries({ocr:'Dokumente lesen und nach Einzelbestätigung eintragen.',sumup:'Kartenzahlungen mit einem Terminal oder als Simulation einrichten.',befundwand:'Befunde über das freigegebene Praxisnetz anzeigen.',datenpflege:'Arbeitsplätze mit iPads verbinden.'})){
+      const hint=document.createElement('small');hint.textContent=text;$('#'+k+'-row').append(hint);
+    }
+    $('#dp-restrict').onchange=()=>{showDpAccess();validated=false;};
+    loadGuidedOptions();
+    $('#module_settings').addEventListener('change',loadGuidedOptions);
+  }
+  function showDpAccess(){
+    const restricted=$('#dp-restrict').checked;
+    show('#dp-open',!restricted);
+    show('#dp-allowlist',restricted);
+    $('#dp-ips').disabled=!restricted;
+    $('#dp-ips').setCustomValidity('');
+  }
+  function loadGuidedOptions(){
+    let settings;
+    try{settings=JSON.parse($('#module_settings').value||'{}');}catch{return;}
+    const server=settings?.server||{}, billing=server.sumup||{};
+    $('#networks').value=server.befundwand?.allowedNetworks||'';
+    const write=server.ocr?.writeEnabled;
+    $('#ocr-mode').value=write==null?'':write?'write':'read';
+    for(const key of ['name','street','city'])$('#practice-'+key).value=billing.practice?.[key]||'';
+    for(const key of ['app_id','merchant_code','reader_id'])$('#'+key).value=billing.sumup?.[key]||(key==='app_id'?'de.kienzle.sumup':'');
+    const access=server.datenpflege?.allowedNetworks;
+    const previous=JSON.parse(bootstrap.defaults.module_settings||'{}').server?.datenpflege?.allowedNetworks;
+    $('#dp-ips').value=access===undefined?(previous??''):(access??'');
+    $('#dp-restrict').checked=$('#dp-ips').value!=='' || access===null;
+    showDpAccess();
+    $('#dp-ca').value=settings?.workstation?.datenpflege?.ca_file||'';
+  }
+  function invalid(id,message){
+    if(id==='module_settings')$('#advanced-json').open=true;
+    const input=$('#'+id);input.focus();input.scrollIntoView({block:'center'});
+    input.setCustomValidity(message);input.reportValidity();
+    input.oninput=()=>input.setCustomValidity('');
+    throw Error(message);
+  }
+  function collectGuided(){
+    let options;
+    try{options=JSON.parse($('#module_settings').value||'{}');}catch{invalid('module_settings','JSON unter „Erweitert“ prüfen.');}
+    if(!options||typeof options!=='object'||Array.isArray(options))invalid('module_settings','Moduleinstellungen müssen ein JSON-Objekt sein.');
+    const server=options.server||{},ws=options.workstation||{};
+    if(hasService('ocr')){
+      const v=$('#ocr-mode').value;
+      server.ocr=server.ocr||{};
+      if(v)server.ocr.writeEnabled=v==='write';else delete server.ocr.writeEnabled;
+    }
+    if(hasService('befundwand')){
+      const nets=$('#networks').value.trim();
+      if(!nets)invalid('networks','Bitte das erlaubte Praxisnetz mit Präfix eintragen.');
+      server.befundwand={...server.befundwand,allowedNetworks:nets};
+    }
+    if(hasService('datenpflege')){
+      const restrict=$('#dp-restrict').checked;
+      const ips=$('#dp-ips').value.trim();
+      if(restrict && !ips)invalid('dp-ips','Bitte mindestens eine IPv4-Adresse oder ein Netz eintragen oder die Beschränkung ausschalten.');
+      server.datenpflege={allowedNetworks:restrict?ips:''};
+    }
+    if(hasDesk('datenpflege')){
+      const ca=$('#dp-ca').value.trim();
+      ws.datenpflege=ca?{ca_file:ca}:{};
+    }
+    $('#module_keys').value='';
+    if(hasService('sumup')){
+      const mode=$('#payment').value;
+      deferred=mode==='later';
+      if(deferred){
+        $('#services input[value="sumup"]').checked=false;
+        if(hasDesk('sumup'))$('#workstations input[value="sumup"]').checked=false;
+        delete server.sumup;
+      }else if(mode!=='existing'){
+        const practice={};
+        for(const key of ['name','street','city']){
+          const id='practice-'+key;
+          practice[key]=$('#'+id).value.trim();
+          if(!practice[key])invalid(id,'Bitte die Praxisangaben für SumUp vervollständigen.');
+        }
+        const item={...server.sumup,practice,sumup:{mode},fhir:{mode}};
+        delete item.secretRefs;
+        if(mode==='live'){
+          for(const k of ['merchant_code','reader_id','app_id']){
+            const value=$('#'+k).value.trim();
+            if(!value||/\s/.test(value)) invalid(k,'Bitte '+$('#'+k).previousElementSibling.textContent+' ohne Leerzeichen eingeben.');
+            item.sumup[k]=value;
+          }
+          item.secretRefs={};
+          const keys={};
+          for(const key of ['api','affiliate']){
+            const id='sumup-'+key;
+            if(!$('#'+id).value.trim()) invalid(id,'Den Schlüssel eingeben oder SumUp später einrichten.');
+            keys['sumup.'+key+'_key']=$('#'+id).value.trim();
+            item.secretRefs['sumup.'+key+'_key']='kd-'+crypto.randomUUID().replaceAll('-','');
+          }
+          $('#module_keys').value=JSON.stringify(keys);
+        }
+        server.sumup=item;
+      }else {
+        const original=JSON.parse(bootstrap.defaults.module_settings||'{}');
+        server.sumup=original.server?.sumup||{};
+      }
+    }
+    options.server=server;options.workstation=ws;
+    $('#module_settings').value=JSON.stringify(options,null,2);
+    syncConfig();applyVisibility();
+    if(deferred && config.mode==='server' && !config.commander && !config.services.length){
+      currentStep=1;renderStep();throw Error('SumUp zurückgestellt. Einen anderen Dienst wählen oder abbrechen.');
+    }
+  }
+
+  function reportNext(status){
+    const items=[];
+    if(status.firewall_warning)items.push(status.firewall_warning);
+    if(config.sms && includesClient())items.push('Im Startmenü KienzleDoku SMS öffnen und den Versandweg unter dem Arbeitsplatzkonto einrichten.');
+    if(hasService('sumup') || hasDesk('sumup'))items.push($('#payment').value==='mock' && hasService('sumup')?'SumUp läuft in der Simulation. Vor echten Zahlungen Livebetrieb und Terminal prüfen.':'SumUp-Terminal und Kopplung überprüfen.');
+    if(deferred)items.push('SumUp wurde zurückgestellt. Zum Einrichten den Assistenten erneut öffnen.');
+    if(hasService('datenpflege') || hasDesk('datenpflege'))items.push('iPads in Connect einrichten. Bei aktiver IP-Beschränkung die Freigabe am Datenpflege-Server prüfen.');
+    if(hasService('ocr')||hasDesk('ocr'))items.push('OCR mit einem Testdokument und der gewählten Schreibfreigabe prüfen.');
+    if(hasService('befundwand')||hasDesk('befundwand'))items.push('Befundwand von einem freigegebenen Arbeitsplatz öffnen.');
+    if(includesServer())items.push('Automatischen Dienststart und Commander nach dem Neustart prüfen.');
+    if(needsT2med()){
+      const blocked=review?.reports.filter(r=>!r.allowed && !config.tls_review?.modules.includes(r.module));
+      if(blocked?.length)items.push('Noch gesperrt: '+blocked.map(r=>r.address).join(', ')+'. Bitte Zertifikate in Connect prüfen.');
+      items.push('Die eingerichteten Module aus T2med mit einem Testpatienten aufrufen.');
+    }
+    show('#win-finish',true);
+    $('#remaining').replaceChildren(...items.map(text=>{const el=document.createElement('li');el.textContent=text;return el;}));
+  }
+  function initSuite(){
+    show('#suite',true);
+    for(const id of ['record','commander','diktat','sms']) $('#'+id).checked=config[id];
+    for(const id of ['module_settings','module_keys','cdn_port','ca_file']) $('#'+id).value=config[id];
+    $('#keep_downloads').value=config.keep_downloads?'yes':'no';
+    $('#suite-example').textContent=JSON.stringify({server:{befundwand:{allowedNetworks:'10.1.1.0/24',listenPort:18765},datenpflege:{allowedNetworks:'10.1.1.25/32'}},workstation:{datenpflege:{}}},null,2);
+    for(const [key,port] of Object.entries(modulePorts)){
+      for(const group of ['workstations','services']){
+        const label=document.createElement('label'), box=document.createElement('input');
+        box.type='checkbox';box.value=key;box.checked=config[group].includes(key);
+        label.append(box,' '+moduleNames[key]);$('#'+group).append(label);
+      }
+      const label=document.createElement('label'),input=document.createElement('input');
+      label.id=key+'-row';label.className='field';
+      input.type='url';input.id=key+'-url';input.value=config.module_urls[key];
+      input.placeholder='https://praxisserver:'+port;
+      label.append(moduleNames[key]+' • Serveradresse',input);$('#module-urls').append(label);
+    }
+    for(const [group,roles] of Object.entries(config.role_actions)) {
+      for(const key of Object.keys(roles)){
+        const row=document.createElement('label'), select=document.createElement('select');
+        row.className='field hidden';
+        row.append((group==='services'?'Dienst':'Arbeitsplatz')+' • '+(moduleNames[key]||key));
+        select.dataset.group=group; select.dataset.role=key;
+        select.add(new Option('Unverändert lassen','keep'));
+        if(key!=='diktat') select.add(new Option('Connect-Freigabe deaktivieren, Einstellungen behalten','disable'));
+        select.add(new Option('Diese Rolle entfernen','remove'));
+        row.append(select);$('#role-maintenance').append(row);
+      }
+    }
+    $('#suite').addEventListener('change',()=>{ syncConfig(); applyVisibility(); });
+    $('#install_directory').addEventListener('input',syncSuite);
+  }
+  function syncSuite(){
+    if($('#diktat').checked) $('#record').checked=true;
+    for(const id of ['record','commander','diktat','sms']) config[id]=$('#'+id).checked;
+    for(const id of ['module_settings','module_keys','ca_file']) config[id]=$('#'+id).value;
+    config.cdn_port=Number($('#cdn_port').value);
+    config.keep_downloads=$('#keep_downloads').value==='yes';
+    config.cache_directory=$('#cache_directory').value=$('#install_directory').value+'\\Modelle';
+    $('#keep_downloads').options[1].textContent='Modelle zusätzlich unter '+config.cache_directory+' behalten';
+    setText('#archive-info', config.keep_downloads?'Die Downloads bleiben im Windows-Archiv erhalten.':'Erst nach erfolgreicher SHA-256-Prüfung in WSL wird der eigene Download entfernt. Vorhandene Archive bleiben erhalten.');
+    for(const group of ['workstations','services']) config[group]=$$('#'+group+' input:checked').map(i=>i.value);
+    for(const select of $$('#role-maintenance select')){
+      const {group,role}=select.dataset;
+      const selected=modulePorts[role]?config[group].includes(role):config[role];
+      const visible=!selected && (group==='services'?config.mode!=='client':includesClient());
+      show(select.parentElement,visible);
+      if(!visible) select.value='keep';
+      config.role_actions[group][role]=select.value;
+    }
+    for(const key of Object.keys(modulePorts)) config.module_urls[key]=$('#'+key+'-url').value;
+  }
+  function includesServer() { if(bootstrap.platform==='windows' && !config.commander) return false; return config.mode === 'combined' || config.mode === 'server'; }
   function localLLM() { return includesServer() && !config.remote_llm_url.trim() && ['full','llm','llm_diar'].includes(config.server_role); }
   function centralConfig() { return config.mode === 'client' || Boolean(config.remote_llm_url.trim()) || (includesServer() && ['asr','diar'].includes(config.server_role)); }
   function nativeMessage(message) {
@@ -488,6 +1014,8 @@
   function syncConfig() {
     if (bootstrap.platform === 'windows') {
       for (const id of ['default_model','parallel_model','audio_cache','cache_directory','install_directory','sources']) config[id]=$('#'+id).value;
+      syncSuite();
+      $('#verify_models').checked=true;
       config.reanalysis_unload = $('#reanalysis_unload').value;
       config.cleanup_models = $$('#cleanup-choices input:checked').map(input => input.value);
       config.cleanup_confirmed = $('#cleanup_confirmed').checked;
@@ -498,16 +1026,11 @@
     config.server_role = selected('server_role') || config.server_role;
     config.connection_mode = selected('connection_mode') || config.connection_mode;
     config.network = selected('network') || config.network;
-    if (bootstrap.mac_memory) {
-      for (const id of ['default_model','parallel_model','reanalysis_unload']) config[id] = $('#'+id).value;
-      config.cleanup_models = $$('#cleanup-choices input:checked').map(input => input.value);
-      config.cleanup_confirmed = $('#cleanup_confirmed').checked;
-    }
     config.memory_mode = selected('memory_mode') || config.memory_mode;
     config.asr_model = $('#asr_model').value;
     config.diarization_mode = $('#diarization_mode').value || config.diarization_mode;
     for (const id of ['t2med_url','commander_url','commander_token','listen_host','server_token','remote_llm_url','remote_llm_token','remote_diar_url','remote_diar_token','hf_token','prompt','multilingual_prompt']) {
-      config[id] = $('#' + id).value;
+      if (id !== 'multilingual_prompt' || bootstrap.default_multilingual_prompt) config[id] = $('#' + id).value;
     }
     for (const id of ['t2med_insecure','auth_enabled','asr_on_demand','diarization']) config[id] = $('#' + id).checked;
     config.selected_models = $$('#model-list input[type="checkbox"]:checked').map(element => element.value);
@@ -564,35 +1087,46 @@
   function applyVisibility() {
     if (!config) return;
     if (bootstrap.platform === 'windows') renderGpuEstimate();
+    const localModules=bootstrap.platform==='windows' && config.mode!=='client' && config.services.length>0;
+    if(bootstrap.platform==='windows'){
+      show('#workstation-options',includesClient());show('#service-options',config.mode!=='client');show('#download-options',includesServer());
+      const ids=[...(includesClient()?config.workstations:[]),...(localModules?config.services:[])];
+      show('#module-panel',includesClient() || localModules);show('#module-config',ids.length>0);
+      show('#sumup-keys',false);
+      show('#ws-ca',includesClient());
+      for(const key in modulePorts) show('#'+key+'-row',ids.includes(key));
+    }
     show('#server-role-panel', includesServer());
-    show('#client-connections', includesClient());
-    show('#server-connections', includesServer());
-    show('#t2med-url-field', includesClient());
-    show('#external-commander-panel', config.mode === 'client');
-    show('#t2med-insecure-field', includesClient());
+    show('#client-connections', includesClient() || localModules);
+    show('#server-connections', includesServer() || localModules);
+    show('#t2med-url-field', includesClient() || localModules);
+    show('#external-commander-panel', includesClient() && !includesServer() && config.record!==false);
+    show('#t2med-insecure-field', includesClient() && (bootstrap.platform!=='windows' || config.connection_mode==='direct'));
     show('#server-token-area', config.auth_enabled);
     show('#remote-llm-panel', includesServer() && config.server_role !== 'llm');
     show('#no-local-models', !localLLM());
     show('#local-model-area', localLLM());
     show('#speech-options', includesServer() && config.server_role !== 'llm');
     const windows = bootstrap.platform === 'windows';
+    if (windows) {renderWindowsCleanup();showWinOptions();}
+    show('#inventory-unavailable', windows && includesServer() && bootstrap.model_inventory_unavailable);
+    show('#reanalysis-policy', windows && localLLM() && windowsGpuRoles().length > 1);
     const localDiar = windows && windowsGpuRoles().includes('diar');
     show('#hf-token-field', windows ? localDiar : config.diarization);
     show('#diar-token-notice', localDiar && !config.hf_token.trim());
     show('#remote-diar-panel', includesServer() && config.server_role !== 'llm' && config.diarization);
     show('#asr-model-field', includesServer() && ['full','asr'].includes(config.server_role));
     show('#asr-demand-row', config.memory_mode === 'serial' && ['full','asr'].includes(config.server_role));
-    show('#model-options', (bootstrap.mac_memory || bootstrap.platform === 'windows') && localLLM());
-    show('#reanalysis-policy', localLLM() && (windows ? windowsGpuRoles().length > 1 : bootstrap.mac_memory && config.server_role !== 'llm'));
-    show('#inventory-unavailable', (windows || bootstrap.mac_memory) && includesServer() && bootstrap.model_inventory_unavailable);
-    if (bootstrap.mac_memory || bootstrap.platform === 'windows') renderModelCleanup();
+    show('#windows-model-options', bootstrap.platform === 'windows' && localLLM());
     show('#windows-advanced', bootstrap.platform === 'windows' && includesServer());
     show('#parallel-model-field', config.memory_mode === 'parallel');
     show('#diarization-mode-field', config.diarization && config.server_role !== 'llm' && !config.remote_diar_url);
     show('#remote-config', centralConfig());
     show('#prompt-encoding-notice', Boolean(bootstrap.prompt_encoding_repaired) && includesServer() && !centralConfig());
+    show('#multilingual-panel', Boolean(bootstrap.default_multilingual_prompt));
+    $('#multilingual_prompt').readOnly = centralConfig();
+    $('#reset-multilingual').disabled = centralConfig();
     $('#prompt').readOnly = centralConfig();
-    show('#multilingual-panel', !centralConfig());
     $('#reset-prompt').disabled = centralConfig();
     setText('#prompt-mode-hint', centralConfig() ? 'Vom Commander verwaltet' : 'Ändert nicht die gewählten Felder.');
   }
@@ -609,7 +1143,7 @@
     show('#mac-memory-plan', visible);
     if (!visible) return;
     const selection = {};
-    for (const key of ['mode','server_role','selected_models','quality_models','parallel_model','memory_mode','asr_model','diarization','diarization_mode']) {
+    for (const key of ['mode','server_role','selected_models','quality_models','memory_mode','asr_model','diarization','diarization_mode']) {
       selection[key] = config[key];
     }
     selection.remote_llm_url = Boolean(config.remote_llm_url.trim());
@@ -650,11 +1184,10 @@
       const meta = document.createElement('span'); meta.className = 'model-meta';
       meta.textContent = model.supported ? modelSize(model.bytes) + ' · mindestens ' + model.min_ram_gib + ' GB RAM' : (model.reason || 'Für diese Hardware nicht geeignet');
       if (bootstrap.platform === 'windows') meta.textContent = windowsModelSize(model)+' · '+model.context.toLocaleString('de-DE')+' Token Kontext';
-      if (bootstrap.mac_memory && model.measured_rss_gib != null) {
+      if (bootstrap.mac_memory) {
         const rss = model.measured_rss_gib.toLocaleString('de-DE');
-        const context = model.short_measurement ? model.context.toLocaleString('de-DE') : '32.768';
-        meta.textContent += (model.short_measurement ? ' · M4-Kurztest: ' : ' · M4-Messung: ') + rss + ' GiB Prozess-RSS bei ' + context + ' Token Kontext';
-        if (!model.short_measurement && model.context !== 32768) meta.textContent += ' (Installer: ' + model.context.toLocaleString('de-DE') + ' Token)';
+        meta.textContent += ' · M4-Messung: ' + rss + ' GiB Prozess-RSS bei 32k Kontext';
+        if (model.context !== 32768) meta.textContent += ' (Installer: ' + model.context.toLocaleString('de-DE') + ' Token)';
       }
       description.append(title, meta);
       if (bootstrap.mac_memory && model.test_note) {
@@ -684,16 +1217,14 @@
       else delete config.quality_models[quality];
       select.disabled=eligible.length < 2;
     }
-    if (bootstrap.mac_memory || bootstrap.platform === 'windows') renderModelOptions();
-    if (bootstrap.platform === 'windows') renderGpuEstimate();
-    if (bootstrap.mac_memory || bootstrap.platform === 'windows') renderModelCleanup();
+    if (bootstrap.platform === 'windows') { renderWindowsModelOptions(); renderGpuEstimate(); renderWindowsCleanup(); }
   }
 
-  function renderModelCleanup() {
+  function renderWindowsCleanup() {
     const choices = $('#cleanup-choices');
     const candidates = includesServer() ? bootstrap.models.filter(model => model.installed_bytes > 0 &&
       !(localLLM() && config.selected_models.includes(model.id))) : [];
-    show('#model-cleanup', candidates.length > 0);
+    show('#windows-model-cleanup', candidates.length > 0);
     const selection = JSON.stringify([config.mode, config.server_role, localLLM(), config.selected_models, candidates.map(model => model.id)]);
     if (choices.dataset.selection === selection) return;
     choices.dataset.selection = selection;
@@ -719,15 +1250,12 @@
     }
   }
 
-  function renderModelOptions() {
+  function renderWindowsModelOptions() {
     for (const id of ['default_model','parallel_model']) {
       const select=$('#'+id); const previous=config[id]; select.replaceChildren();
-      const eligible=bootstrap.models.filter(m=>config.selected_models.includes(m.id) && (id==='parallel_model' ? (bootstrap.mac_memory ? m.supported : m.parallel_supported) : Object.values(config.quality_models).includes(m.id)));
+      const eligible=bootstrap.models.filter(m=>config.selected_models.includes(m.id) && (id==='parallel_model' ? m.parallel_supported : Object.values(config.quality_models).includes(m.id)));
       for (const model of eligible) { const option=document.createElement('option'); option.value=model.id; option.textContent=(id==='default_model' ? ({basis:'Basis',gruendlich:'Gründlich',sehr_gruendlich:'Sehr gründlich'}[model.quality])+' — ' : '')+model.label; select.append(option); }
-      const savedGradeModel = ['basis','gruendlich','sehr_gruendlich'].map(grade => config.quality_models[grade]).find(Boolean);
-      const preferred = id === 'parallel_model' ? config.default_model : savedGradeModel;
-      const fallback = bootstrap.mac_memory && eligible.some(m => m.id === preferred) ? preferred : eligible[0]?.id;
-      select.value = eligible.some(m => m.id === previous) ? previous : fallback || '';
+      select.value=eligible.some(m=>m.id===previous) ? previous : eligible[0]?.id || '';
       config[id]=select.value; select.disabled=eligible.length<2;
     }
   }
@@ -753,6 +1281,14 @@
       item.classList.toggle('complete', step < currentStep || (installing && step === 6));
       const marker = item.querySelector('.step-number'); marker.textContent = step < currentStep ? '✓' : String(step);
     });
+    if(bootstrap.platform==='windows'){
+      show('#abort-setup',currentStep<6);
+      if(currentStep===2) {
+        suggestNetwork(config.listen_host);
+        if(review && Date.now()/1000-review.reviewed>295)forgetReview();
+      }
+      for(const button of $$('#edit-plan button'))show(button,Number(button.dataset.edit)<3 || includesServer() || (includesClient()&&config.record));
+    }
     $('#back').disabled = currentStep === 1 || installing;
     $('#next').disabled = installing;
     show('#back', currentStep < 6 || !installing);
@@ -761,11 +1297,15 @@
     setText('#footer-status', currentStep < 5 ? 'Schritt ' + currentStep + ' von 6' : currentStep === 5 ? 'Noch keine Änderungen vorgenommen' : '');
     $('#main').scrollTop = 0;
     if (config) refreshMacMemory();
+    if(bootstrap.platform==='windows' && currentStep===5){
+      setText('#title-5',validated?'Bereit zur Installation':'Bitte Einstellungen korrigieren');
+      $('#next').disabled=!validated;
+    }
   }
 
   function readInitialValues() {
     setRadio('mode', config.mode); setRadio('server_role', config.server_role); setRadio('connection_mode', config.connection_mode); setRadio('network', config.network); setRadio('memory_mode', config.memory_mode);
-    if (bootstrap.mac_memory || bootstrap.platform === 'windows') $('#reanalysis_unload').value = config.reanalysis_unload || 'if_needed';
+    if (bootstrap.platform === 'windows') $('#reanalysis_unload').value = config.reanalysis_unload;
     $('#asr_model').value = config.asr_model || 'large-v3';
     $('#diarization_mode').value = config.diarization_mode || (config.memory_mode === 'parallel' ? 'resident' : 'serial');
     for (const id of ['t2med_url','commander_url','commander_token','listen_host','server_token','remote_llm_url','remote_llm_token','remote_diar_url','remote_diar_token','hf_token','prompt','multilingual_prompt']) $('#' + id).value = config[id] || '';
@@ -789,13 +1329,16 @@
 
   async function validateConfig() {
     syncConfig();
-    show('#validation-error', false); show('#validation-support', false);
+    show('#validation-error', false); show('#validation-support', false);$('#summary-list').replaceChildren();setText('#download-size','');
     setText('#footer-status', 'Einstellungen werden geprüft …');
     try {
       const result = await api('/api/validate', { method: 'POST', body: config });
       const list = $('#summary-list'); list.replaceChildren();
       for (const text of result.summary || []) { const item = document.createElement('li'); item.textContent = text; list.append(item); }
       setText('#download-size', formatBytes(result.download_bytes));
+      if(bootstrap.platform==='windows' && deferred){
+        const note=document.createElement('li');note.textContent='SumUp wird später eingerichtet.';list.append(note);
+      }
       validated = true;
       return true;
     } catch (error) {
@@ -804,7 +1347,35 @@
     }
   }
 
+  const stageNames={prepare:'Vorbereitung',windows:'Windows und WSL',service:'Serverdienst',firewall:'Firewall der Serverdienste',network:'Commander im Netzwerk',workstation:'Connect und Arbeitsplatz',desktop:'Anwendungen und Startmenü'};
+  async function saveDiagnostic(button,target) {
+    button.disabled=true;setText(target,'Speicherort auswählen …');
+    try{
+      const data=await api('/api/diagnostics',{method:'POST',body:{}});
+      setText(target,data.cancelled?'Speichern abgebrochen.':'Diagnose gespeichert unter '+data.path);
+    }catch(error){setText(target,error.message);}
+    finally{button.disabled=false;}
+  }
+  async function retryStep(){
+    const button=$('#retry-step');
+    button.disabled=true;
+    try{
+      await api('/api/validate',{method:'POST',body:config});
+      await api('/api/install',{method:'POST',body:config});
+      installing=true;reportBusy(true);renderStep();
+      for(const id of ['recover-actions','install-error','install-support','retry-install'])show('#'+id,false);
+      show('#cancel-install',true);pollStatus();
+    }catch(error){
+      if(needsT2med() && /Zertifikat|Fingerabdruck|(?:Freigabe|Prüfung).*abgelaufen/i.test(error.message)){
+        forgetReview();currentStep=2;renderStep();setText('#tls-result',error.message);return;
+      }
+      showInstallerError('install',error.message,'Schritt erneut prüfen');
+      setText('#recovery-step','Über „Einstellungen korrigieren“ können Sie die Auswahl und die Zertifikate erneut prüfen.');
+    }finally{button.disabled=false;}
+  }
+
   async function startInstall() {
+    show('#recover-actions',false);
     if (!validated && !(await validateConfig())) return;
     try {
       $('#next').disabled = true;
@@ -825,7 +1396,13 @@
       setText('#install-logs', Array.isArray(status.logs) ? status.logs.join('\n') : '');
       if (bootstrap.platform === 'windows') { $('#cancel-install').disabled=!status.can_cancel; }
       if (status.error) {
-        installing = false; reportBusy(false); showInstallerError('install', status.error, 'Installation ausführen', status.details); show('#retry-install', true); show('#cancel-install', false); renderStep(); return;
+        installing = false; reportBusy(false); showInstallerError('install', status.error, 'Installation ausführen', status.details); show('#retry-install', true); show('#cancel-install', false);
+        if(bootstrap.platform==='windows'){
+          const done=(status.completed||[]).filter(k=>stageNames[k]).map(k=>stageNames[k]);
+          setText('#recovery-step',(done.length?'Abgeschlossen · '+done.join(', ')+'. ':'')+'Offen · '+(stageNames[status.stage]||'Einrichtung')+'. Die Einstellungen werden vor dem Fortsetzen geprüft.');
+          setText('#saved-diagnostics','');show('#recover-actions',true);
+        }
+        renderStep(); return;
       }
       if (status.done) { installing = false; reportBusy(false); finishInstall(status); return; }
       statusTimer = setTimeout(pollStatus, status.running ? 500 : 900);
@@ -839,12 +1416,14 @@
     show('#install-running', false); show('#install-finished', true); show('#back', false); show('#next', false);
     setText('#footer-status', 'Installation erfolgreich abgeschlossen');
     show('#finish-close', true);
+    if(bootstrap.platform==='windows') reportNext(status);
     const hasServer = includesServer() && (status.commander_url || config.commander_url);
     show('#server-finish', hasServer);
     setText('#finish-commander-url', status.commander_url || config.commander_url || '');
     const token = status.server_token || (config.auth_enabled ? config.server_token : '');
     show('#server-token-finish-row', Boolean(token)); setText('#finish-server-token', token);
     const hasClient = Boolean(status.client_installed);
+    show('#windows-microphone', bootstrap.platform === 'windows' && hasClient && config.record !== false);
     show('#client-guide', hasClient);
     if (bootstrap.separate_client && hasClient) setText('#client-guide > p', 'Die Arbeitsplatz-Einstellungen sind gespeichert. Ziehen Sie KienzleDoku.app nach Programme. Hinterlegen Sie anschließend diese Adresse in T2med.');
     const launchAddress = $('#launch-url');
@@ -956,7 +1535,12 @@
     try {
       const result = await api('/api/probe', { method: 'POST', body: { url, token } });
       remoteFields = (result.fields || []).map(id => bootstrap.fields.find(field => field.id === id) || { id, label: id });
-      config.fields = remoteFields.map(field => field.id); config.prompt = result.prompt || ''; $('#prompt').value = config.prompt; renderFields();
+      config.fields = remoteFields.map(field => field.id); config.prompt = result.prompt || ''; $('#prompt').value = config.prompt;
+      if (bootstrap.default_multilingual_prompt) {
+        config.multilingual_prompt = result.multilingual_prompt || bootstrap.default_multilingual_prompt;
+        $('#multilingual_prompt').value = config.multilingual_prompt;
+      }
+      renderFields();
       const profiles = (result.profiles || []).map(profile => profile.label + (profile.model_label ? ' – ' + profile.model_label : '')).join(', ');
       setText('#probe-result', profiles ? 'Verbindung erfolgreich. Profile: ' + profiles : 'Verbindung erfolgreich.');
     } catch (error) { setText('#probe-result', error.message); }
@@ -998,25 +1582,37 @@
       }
     });
     $('#remote_diar_url').addEventListener('input', () => { if (bootstrap.mac_memory) refreshMacMemory(); });
-    $('#cleanup_confirmed').addEventListener('change', () => { syncConfig(); validated = false; });
     $('#generate-token').addEventListener('click', async () => {
       try { const result = await api('/api/token', { method: 'POST', body: {} }); config.server_token = result.token; $('#server_token').value = result.token; validated = false; }
       catch (error) { setText('#footer-status', error.message); }
     });
-    $$('#quality-basis,#quality-gruendlich,#quality-sehr_gruendlich').forEach(select=>select.addEventListener('change',()=>{syncConfig();if(bootstrap.mac_memory || bootstrap.platform==='windows')renderModelOptions();}));
+    $$('#quality-basis,#quality-gruendlich,#quality-sehr_gruendlich').forEach(select=>select.addEventListener('change',()=>{syncConfig();if(bootstrap.platform==='windows')renderWindowsModelOptions();}));
     $('#remote_diar_url').addEventListener('input',()=>{$('#remote_diar_token').value='';});
     $('#remote_llm_url').addEventListener('input',()=>{$('#remote_llm_token').value='';});
     $('#commander_url').addEventListener('input',()=>{$('#commander_token').value='';});
-    $('#reset-prompt').addEventListener('click', () => { const activeFields = [...config.fields]; config.prompt = bootstrap.default_prompt; $('#prompt').value = bootstrap.default_prompt; config.fields = activeFields; validated = false; });
+    $('#open-sound').addEventListener('click', () => window.chrome?.webview?.postMessage('installer-sound'));
     $('#reset-multilingual').addEventListener('click', () => {
       config.multilingual_prompt = bootstrap.default_multilingual_prompt;
       $('#multilingual_prompt').value = config.multilingual_prompt;
       validated = false;
     });
+    $('#reset-prompt').addEventListener('click', () => { const activeFields = [...config.fields]; config.prompt = bootstrap.default_prompt; $('#prompt').value = bootstrap.default_prompt; config.fields = activeFields; validated = false; });
     $('#probe-server').addEventListener('click', probeServer);
-    $('#back').addEventListener('click', () => { if (currentStep > 1 && !installing) { currentStep--; renderStep(); } });
+    $('#back').addEventListener('click', () => { if (currentStep > 1 && !installing) { currentStep=(currentStep===5 && bootstrap.platform==='windows' && !includesServer() && !(includesClient()&&config.record))?2:currentStep-1; renderStep(); } });
     $('#next').addEventListener('click', async () => {
       syncConfig();
+      if (currentStep === 2 && bootstrap.platform === 'windows'){
+        try{
+          collectGuided();
+          if(needsT2med() && (!config.tls_review || !review || Date.now()/1000-review.reviewed>295)){
+            if(!review || Date.now()/1000-review.reviewed>295) await checkTls();
+            $('#certificates').scrollIntoView({block:'start'});
+            setText('#footer-status','Bitte die Zertifikatsprüfung bestätigen.');
+            return;
+          }
+          if(!needsT2med())forgetReview();
+        }catch(e){setText('#footer-status',e.message);return;}
+      }
       if (currentStep === 3 && bootstrap.platform === 'windows') {
         const missing = windowsGpuRoles().find(role => !config.gpu_uuids[role]);
         if (missing) {
@@ -1026,7 +1622,7 @@
           return;
         }
       }
-      if (currentStep === 4) { await validateConfig(); currentStep = 5; renderStep(); return; }
+      if (currentStep === 4 || (currentStep===2 && bootstrap.platform==='windows' && !includesServer() && !(includesClient()&&config.record))) { await validateConfig(); currentStep = 5; renderStep(); return; }
       if (currentStep === 5) { await startInstall(); return; }
       if (currentStep < 5) { currentStep++; if (currentStep === 4) renderFields(); renderStep(); }
     });
@@ -1034,7 +1630,11 @@
       if (!window.confirm('Möchten Sie die laufende Installation wirklich abbrechen?')) return;
       try { await api('/api/cancel', { method: 'POST', body: {} }); setText('#progress-message', 'Installation wird abgebrochen …'); } catch (error) { setText('#install-error', error.message); show('#install-error', true); }
     });
-    $('#retry-install').addEventListener('click', () => { show('#install-running', true); show('#install-finished', false); show('#cancel-install', true); currentStep = 5; renderStep(); });
+    $('#retry-step').onclick=retryStep;
+    $('#save-diagnostics').onclick=e=>saveDiagnostic(e.currentTarget,'#saved-diagnostics');
+    $('#save-final').onclick=e=>saveDiagnostic(e.currentTarget,'#saved-final');
+    $('#resume-later').onclick=closeInstallerWindow;
+    $('#retry-install').addEventListener('click', () => { validated=false; show('#install-running', true); show('#install-finished', false); show('#cancel-install', true); currentStep = 5; validateConfig().then(renderStep); });
     $$('.copy-button').forEach(button => button.addEventListener('click', () => copyText($('#' + button.dataset.copyTarget).textContent, button)));
   }
 
@@ -1056,9 +1656,6 @@
         setText('#uninstall-title','Commander deinstallieren');
       }
       if (bootstrap.platform === 'windows') {
-        setText('#reanalysis_unload option[value=if_needed]', 'Bei knappem Grafikspeicher entladen');
-        setText('#reanalysis-policy small', 'Die automatische Prüfung berücksichtigt die freie Kapazität der LLM-Grafikkarte und 1.024 MiB Reserve.');
-        setText('#model-cleanup h2', 'Abgewählte Modelle aus WSL entfernen');
         // One shared wizard; adapt platform wording and Windows-specific engine options.
         const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
         const nodes=[]; while(walker.nextNode()) nodes.push(walker.currentNode);
@@ -1066,7 +1663,10 @@
         $('[data-step="3"]').append($('#windows-advanced'));
         show('#windows-requirements',true);
         setText('#windows-requirements','Client: Windows 10/11 x64, WebView2 und Mikrofon. Lokaler Server: Windows 11, NVIDIA ab 4 GB VRAM, WSL2/Virtualisierung und mindestens 20 GB RAM. WSL-Einrichtung kann Administratorrechte und einen Neustart benötigen. '+(bootstrap.hardware.server_supported ? 'GPU und Arbeitsspeicher erkannt.' : 'Auf diesem Rechner ist derzeit nur der Client verfügbar; Servervoraussetzungen fehlen.'));
-        for(const input of $$('input[name="mode"]')) if(input.value!=='client') input.disabled=!bootstrap.hardware.server_supported;
+        initSuite();initAssistant();
+        setText('[data-step="1"] .lead','Wählen Sie eine Vorlage oder stellen Sie die Komponenten einzeln zusammen. Vorhandene Rollen bleiben erhalten, bis Sie sie ausdrücklich ändern.');
+        setText('[data-step="2"] .lead','Prüfen Sie die Vorschläge und passen Sie bei Bedarf einzelne Verbindungen an.');
+        setText('#windows-requirements','Arbeitsplatz ab Windows 10 x64. Commander benötigt Windows 11, NVIDIA ab 4 GB und mindestens 20 GB RAM. Die Fachdienste benötigen Windows 11 ab 22H2 mit WSL2.');
         show('#mac-diarization-memory',false);
         $('#diarization').disabled=false;
         $('#listen_host').nextElementSibling.textContent='Für LAN eine IP dieses Rechners wählen: '+bootstrap.hardware.lan_addresses.join(', ');

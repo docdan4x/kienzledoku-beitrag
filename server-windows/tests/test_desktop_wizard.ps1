@@ -7,6 +7,14 @@ $ui=[pscustomobject]@{selected_models=@('qwen4-q4','gemma12-q8','27b-q4');defaul
 $hw=[pscustomobject]@{Gpus=@([pscustomobject]@{Index=0;VramMiB=24576})}
 $old=[pscustomobject]@{AdditionalExistingPreference='retain';AuthEnabled=$true}
 $cfg=New-WizardServerConfig $ui $old $hw '/tmp/state' '1.8.4' (Get-Catalog (Join-Path $root 'server-windows'))
+Assert (!$cfg.DirectCommanderAddress) 'Legacy build lost NAT compatibility'
+$hw | Add-Member -NotePropertyName Build -NotePropertyValue 22621
+$direct=New-WizardServerConfig $ui $cfg $hw '/tmp/state' '2.1.6' (Get-Catalog (Join-Path $root 'server-windows'))
+Assert ($direct.DirectCommanderAddress -eq $ui.listen_host) 'Direct LAN not selected'
+$ui.network='local'
+$local=New-WizardServerConfig $ui $direct $hw '/tmp/state' '2.1.6' (Get-Catalog (Join-Path $root 'server-windows'))
+Assert (!$local.DirectCommanderAddress -and !$local.NetworkAddress) 'Old direct address retained'
+$ui.network='lan'
 Assert ($cfg.AdditionalExistingPreference -eq 'retain') 'Existing config lost'
 Assert ($cfg.AuthEnabled -eq $false) 'Optional auth not disabled'
 Assert ($cfg.Profiles['gemma12-q8'].Mode -eq 'parallel') 'Resident choice lost'

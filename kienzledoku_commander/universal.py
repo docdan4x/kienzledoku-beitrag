@@ -29,7 +29,7 @@ def model_list(server):
     if cfg.remote_llm_url:
         options = server.model_options or server.profiles
     else:
-        options = cfg.record_models() or [
+        options = getattr(cfg, "record_models", lambda: [])() or [
             dict(id=q, label=cfg.model(q).label, default=q == cfg.default)
             for q in cfg.allowed
         ]

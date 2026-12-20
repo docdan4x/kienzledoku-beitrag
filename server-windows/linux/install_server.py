@@ -288,11 +288,26 @@ LLAMA_BUILDS = {
     'qwen4': ('ggml-org/llama.cpp', '8b8de44c287ae2390adbb7a6d7e251f514602c43', '13000'),
 }
 
-def build_selected_llama(cfg, hw):
+def required_llama_variants(cfg):
     choices = catalog(cfg)
     variants = {choices[key]['profile'].get('runtime_variant', 'default') for key in cfg['Models']
                 if choices[key]['profile']['backend'] == 'llama.cpp'}
-    for variant in sorted(variants):
+    return sorted(variants)
+
+def check_llama_builds(cfg, hw):
+    for variant in required_llama_variants(cfg):
+        suffix = '' if variant == 'default' else '-' + variant
+        stamp = STATE / ('llama-build' + suffix + '.json')
+        server = BASE / 'bin' / ('llama-server' + suffix)
+        try:
+            actual = json.loads(stamp.read_text())['compute_capability']
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            raise ValueError(f'Build-Nachweis {stamp.name} fehlt oder ist beschädigt. Server mit dem Installer reparieren.') from error
+        if not server.is_file() or actual != hw['compute_capability']:
+            raise ValueError(f'{server.name} fehlt oder passt nicht zur GPU. Server mit dem Installer reparieren.')
+
+def build_selected_llama(cfg, hw):
+    for variant in required_llama_variants(cfg):
         build_llama(hw, variant)
 
 def build_llama(hw, variant='default'):
@@ -467,6 +482,7 @@ Requires={dependencies}
 [Service]
 {shared}{gpu_env('llm')}{release_env}{control_directory}WorkingDirectory={APP}
 EnvironmentFile={token_file}
+EnvironmentFile=-/run/kienzledoku-wsl-lan.env
 ExecStart=/usr/bin/python3 {APP}/serial_server.py --config {CONFIG}/installer.json
 '''
     for name,unit in zip(UNITS,[commander,asr,diar]):
@@ -483,6 +499,32 @@ ExecStart=/usr/bin/python3 {APP}/serial_server.py --config {CONFIG}/installer.js
     run([sys.executable,APP/'serial_server.py','--config',CONFIG/'installer.json','--check-config'],env=env)
     save('installed.json',{'version':VERSION,'models':cfg['Models'],'default':cfg['DefaultModel'],'parallel_model':cfg.get('ParallelModel'),
                            'hardware':hw,'time':time.time(),'verified':False,'model_checksums_verified':cfg.get('VerifyModelFiles',True)})
+
+def host_ready():
+    """Only reuse a complete host step, including verified pre-2.1.3 installations."""
+    try:
+        if not (cuda_bin()/'nvcc').is_file(): return False
+        pwd.getpwnam(USER)
+        packages=['build-essential','cmake','ninja-build','git','patch','curl','ca-certificates',
+                  'python3','python3-venv','python3-pip','python3-dev','ffmpeg','sudo',
+                  'pkg-config','libssl-dev','libcurl4-openssl-dev','espeak-ng']
+        states=subprocess.check_output(['dpkg-query','-W','-f=$'+'{db:Status-Status}\\n',*packages],
+                                       text=True,stderr=subprocess.DEVNULL).splitlines()
+        return states==['installed']*len(packages)
+    except (OSError,ValueError,KeyError,subprocess.CalledProcessError):
+        return False
+
+
+def resume_host():
+    for filename in ('setup-steps.json','installed.json'):
+        try:
+            proof=json.loads((STATE/filename).read_text())
+            if (proof.get('version') in ('2.1.2','2.1.3','2.1.4','2.1.5',VERSION) and
+                    (proof.get('host') is True or proof.get('verified') is True)):
+                return host_ready()
+        except (ValueError,OSError,AttributeError):pass
+    return False
+
 
 def main():
     global VERIFICATIONS, CURRENT_STEP
@@ -504,11 +546,18 @@ def main():
         if local_role(cfg,'llm'):
             steps.append(('llama.cpp bereitstellen und kompilieren',build_selected_llama,(cfg,hw)))
         steps.append(('Server konfigurieren',configure,(cfg,hw)))
+        continuing=cfg.get('ResumeSetup',False)
+        completed=[]
         for name,action,arguments in steps:
             CURRENT_STEP=name
             save('progress.json',{'state':'installing','version':VERSION,'step':name})
             print('Installationsschritt: '+name,flush=True)
-            action(*arguments)
+            if action is prepare_host and continuing and resume_host():
+                print('Systempakete und CUDA bereits geprüft.',flush=True)
+            else:
+                action(*arguments)
+            completed.append(name)
+            save('setup-steps.json',dict(version=VERSION,host=True,completed=completed))
         # Windows owns start/autostart; no independent Linux boot entry point.
         subprocess.run(['systemctl','disable',*UNITS],check=False,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         save('progress.json',{'state':'installed','version':VERSION,'verified':False})

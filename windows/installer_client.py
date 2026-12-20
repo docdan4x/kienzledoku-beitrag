@@ -14,10 +14,10 @@ def main():
     cfg=config.load()
     if args.wizard_config:
         selected=json.loads(args.wizard_config.read_text(encoding='utf-8-sig'))
-        cfg['connection'].update(mode=selected['connection_mode'],target=selected['t2med_url'],allow_insecure_tls=selected['t2med_insecure'])
+        cfg['connection'].update(mode=selected['connection_mode'],target=selected['t2med_url'],allow_insecure_tls=selected['t2med_insecure'],ca_file=selected.get('ca_file',cfg['connection'].get('ca_file','')))
         cfg['commander'].update(enabled=True,url=selected['commander_url'],token_file='')
         token=selected['commander_token']
-        if selected['mode']=='combined':
+        if selected['mode']=='combined' and selected.get('commander',True):
             cfg['commander']['url']='http://127.0.0.1:8185'
             token=(Path(os.environ['LOCALAPPDATA'])/'kienzledoku-server/client.token').read_text(encoding='utf-8-sig').strip() if selected['auth_enabled'] else ''
         config.validate(cfg)

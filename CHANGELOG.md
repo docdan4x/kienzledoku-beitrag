@@ -1,10 +1,31 @@
 # Änderungsprotokoll
 
-## Unveröffentlicht
+## [Windows 2.1.6 · Linux und macOS 2.1.5](https://github.com/thomaskien/kienzledoku/releases/tag/v2.1.6) — 20.12.2026
 
-- **Mehrsprachige Gespräche.** Der Globus in der Titelleiste gilt für das aktuelle Record-Fenster. Die Einstellungen bestimmen den Startwert. Die VAD-Pause wird für Deutsch und Mehrsprachig getrennt gespeichert. Ab zwei Sekunden berücksichtigt die Spracherkennung weitere Whisper-Sprachen.
-- **Zwei Dokumentationsprompts.** Der deutsche Standard bleibt wie in 1.9.2. Der Installer bietet eine eigene Vorlage für mehrsprachige Gespräche. Mit älteren Commandern bleibt der deutsche Modus verfügbar.
-- **[Universalzugang](docs/universal.md).** Commander bietet unter `/universal/v1` freie Textanfragen, Streaming, Modellauswahl und WAV-Transkription. Der Zugang ist aktiv und übernimmt den bestehenden Tokenschutz. Ohne Tokenschutz können alle Geräte mit Netzwerkzugriff auf Commander den Zugang verwenden.
+**Bei Nutzung der Datenpflege zuerst den Server auf 1.1.0 aktualisieren**, danach die Arbeitsplätze auf Connect 2.2.0. Bei einer Neueinrichtung ist die IP-Beschränkung der iPad-Verwaltung ausgeschaltet. Ohne Beschränkung kann jeder Rechner mit Zugriff auf den Dienst ohne Verwaltungs-PIN iPads für die gesamte Praxis hinzufügen oder löschen. Bestehende Beschränkungen bleiben beim Update voreingestellt.
+
+### Windows 2.1.6
+
+- **Commander im Praxisnetz.** Auf Windows 11 ab Build 22621 hört der Commander bei LAN-Freigabe direkt in WSL auf localhost und der ausgewählten IPv4-Adresse. TCP 8185 und die Adressen der Arbeitsplätze bleiben gleich. Das Setup entfernt die eindeutig zugeordnete alte Windows-Weiterleitung und prüft die Windows- und Hyper-V-Freigaben. Der lokale Modus bleibt auf localhost beschränkt.
+- **Update und Fehlerdiagnose.** Der Assistent prüft lokale und LAN-Antworten getrennt. Bei einer fehlgeschlagenen LAN-Abschlussprüfung lässt sich der Schritt erneut versuchen. Für das Diagnose-ZIP wählen Sie Ordner und Dateinamen.
+
+### Linux und macOS 2.1.5 sowie gemeinsame Änderungen seit 2.1.1
+
+- **Datenpflege und Connect.** Connect 2.2.0 verwaltet iPads gemeinsam über die HTTPS-Adresse des Datenpflege-Servers. Das Standardgerät wird pro Arbeitsplatz gewählt. Die optionale Beschränkung der Verwaltung akzeptiert einzelne IP-Adressen und Netze. Die Kopplung der iPads und die Prüfung beim Patientenaufruf bleiben bestehen.
+- **Linux.** Der Installer unterstützt die Übernahme vorhandener Einzelinstallationen von Datenpflege und SumUp. Eine Änderung der Zertifikatsbindung erfordert eine Bestätigung.
+- **macOS.** Der Assistent bietet am Ende „Installer beenden“ oder „Weitere Änderungen“ an. Beide DMGs enthalten die Befundwand 1.6.4. Linux und macOS 2.1.5 entsprechen funktional jeweils 2.1.4.
+- **Windows.** Der Server läuft als Dienst unabhängig von der Anmeldung. Die Installation kann die bestehende WSL-Umgebung übernehmen. Record behält ein gespeichertes Mikrofon und einen neu eingegebenen Commander-Zugang bei der Prüfung. Die Einrichtung der SMS-Verknüpfung und die Überprüfung der Firewallregeln wurden korrigiert.
+
+### Seit dem gemeinsamen Release 1.9.2
+
+- **Einrichtung.** Der gemeinsame Assistent bietet eine Vorauswahl für Arbeitsplatz, Praxisserver und KI-Server. Er prüft Anschlüsse und zeigt die geplanten Änderungen vor dem Start. Connect unterscheidet Arbeitsplatz und Dienst. Bei der T2med-Einrichtung werden FHIR- und CDN-Zertifikate zur ausdrücklichen Prüfung vorgelegt.
+- **Record.** Der Globus schaltet die aktuelle Sitzung auf Mehrsprachig um. Für Deutsch und Mehrsprachig lassen sich Pausendauer und Dokumentationsprompt getrennt einstellen. Der Standardprompt enthält eine Dosierungsregel.
+- **[Commander Universal](docs/universal.md).** Unter `/universal/v1` stehen Chat, Streaming, JSON-Schema und WAV-Transkription mit Vorrang für Record bereit. Der Zugang verwendet den Tokenschutz des Commanders. Ohne Tokenschutz kann jedes Gerät mit Netzwerkzugriff Aufträge senden.
+- **Module.** Die Pakete enthalten unter anderem OCR 4.1.1, Datenpflege 1.1.0, Befundwand 1.6.4, SumUp 1.5.2, SMS 2.1.2 und Diktat. KienzleBench 1.4 wird mit Record oder Commander installiert.
+
+## [2.1.1 — Linux](https://github.com/thomaskien/kienzledoku/releases/tag/v2.1.1) — 19.12.2026
+
+- Die Befundwand 1.6.4 verwendet eine eigene Apache-Instanz auf der gewählten HTTPS-Adresse, standardmäßig auf Port 8445. Andere Webserver können die Ports 80 und 443 weiter nutzen. Der interne Dienst hört auf `127.0.0.1:18765`.
 
 ## 1.9.2 — Linux, Windows und macOS, 07.12.2026
 

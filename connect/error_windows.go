@@ -11,7 +11,7 @@ import (
 
 func reportError(message string) {
 	fmt.Fprintln(os.Stderr, "kienzledoku connect:", message)
-	if len(os.Args) == 2 && os.Args[1] == "serve-stdio" {
+	if len(os.Args) == 2 && (os.Args[1] == "serve-stdio" || os.Args[1] == "--suite-certificates" || os.Args[1] == "--suite-plan" || os.Args[1] == "--suite-apply") {
 		return
 	}
 	text, _ := syscall.UTF16PtrFromString(message)

@@ -192,6 +192,7 @@ class SpeechRecognitionManager(object):
         self.run_base_transcript = ""
         self.run_base_diarized = ""
         self.audio_devices = []
+        self.active_device = ""
         self.selected_device = os.environ.get(
             "KIENZLEDOKU_AUDIO_DEVICE", ""
         ).strip()
@@ -296,8 +297,16 @@ class SpeechRecognitionManager(object):
             if self.started_at is not None and self.status in ACTIVE_STATUSES:
                 elapsed = max(0, int(time.time() - self.started_at))
             device_label = "System-Standardgerät"
+            if self.selected_device:
+                device_label = "Gespeichertes Mikrofon"
+                try:
+                    parts = json.loads(self.selected_device)
+                    if isinstance(parts, list) and parts and isinstance(parts[0], str):
+                        device_label = parts[0]
+                except ValueError:
+                    pass
             for item in self.audio_devices:
-                if str(item.get("index")) == self.selected_device:
+                if str(item.get("index")) == (self.selected_device or self.active_device):
                     device_label = item.get("name") or device_label
                     break
             controls = self.audio_controls.snapshot()
@@ -667,8 +676,10 @@ class SpeechRecognitionManager(object):
                     name = str(item.get("name") or index).strip()
                     devices.append({"index": index, "name": name[:160]})
                 self.audio_devices = devices
-                if not self.selected_device and event.get("selected") is not None:
-                    self.selected_device = str(event.get("selected"))
+                # Display the resolved device, but keep the OS-default choice dynamic.
+                self.active_device = str(event.get("selected") or "")
+                if self.selected_device.isdigit() and self.active_device:
+                    self.selected_device = self.active_device
 
     def _regenerate_worker(self, text):
         document = None

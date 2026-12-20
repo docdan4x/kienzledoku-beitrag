@@ -74,8 +74,8 @@ def probe(files, base=Path('/opt/kienzledoku-server'), state=Path('/var/lib/kien
             missing += entry['bytes'] - (partial if 0 <= partial <= entry['bytes'] else 0)
     complete = all(p.is_file() for p in [
         state/'installed.json', state/'asr-packages-1.0.json', state/'diarization-packages-1.0.json',
-        state/'llama-build.json', cuda, base/'python/asr-venv/bin/python',
-        base/'python/diarization-venv/bin/python', base/'bin/llama-server'])
+        cuda, base/'python/asr-venv/bin/python',
+        base/'python/diarization-venv/bin/python']) and any((state/('llama-build'+suffix+'.json')).is_file() and (base/'bin'/('llama-server'+suffix)).is_file() for suffix in ('','-prism','-qwen4'))
     disk = base
     while not disk.exists():
         disk = disk.parent

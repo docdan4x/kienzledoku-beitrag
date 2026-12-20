@@ -38,6 +38,10 @@ function Get-KienzledokuComponents {
         $candidate=(Get-Content -LiteralPath $saved -Raw|ConvertFrom-Json).config
         if($candidate -and (Test-Path -LiteralPath $candidate)){$serverConfig=$candidate}
     }
+    $managed=Join-Path $env:LOCALAPPDATA 'kienzledoku-server\service.json'
+    $pending=Join-Path $env:LOCALAPPDATA 'kienzledoku-server\pending-install.json'
+    if(Test-Path $managed){$serverConfig=$managed}
+    elseif(!$serverConfig -and (Test-Path $pending)){$serverConfig=$pending}
     return @{Client=$client;ClientInstalled=(Test-Path -LiteralPath (Join-Path $client 'kienzledoku.py'));ServerConfig=$serverConfig}
 }
 function Remove-KienzledokuClient([string]$Destination,[switch]$RemoveSettings) {
@@ -69,6 +73,8 @@ function Show-KienzledokuUninstall {
     $client=New-Object Windows.Forms.CheckBox;$client.Text='Client (Record und Connect)';$client.SetBounds(30,80,650,35);$client.Enabled=$installed.ClientInstalled;$client.Checked=$client.Enabled;$form.Controls.Add($client)
     $server=New-Object Windows.Forms.CheckBox;$server.Text='Server (Commander und KI-Dienste)';$server.SetBounds(30,125,650,35);$server.Enabled=[bool]$installed.ServerConfig;$server.Checked=$server.Enabled;$form.Controls.Add($server)
     $models=New-Object Windows.Forms.CheckBox;$models.Text='Servermodelle und eigene Kienzledoku-WSL-Umgebung entfernen';$models.SetBounds(30,180,660,40);$models.Enabled=$server.Enabled;$form.Controls.Add($models)
+    $managed=$installed.ServerConfig -and (Split-Path $installed.ServerConfig -Leaf) -eq 'service.json'
+    if($managed){$client.Text='Record in diesem Benutzerkonto';$server.Text='Windows-Dienst anhalten und deaktivieren';$models.Enabled=$false;$models.Text='Dienst anhalten und deaktivieren. WSL, Konfiguration und Modelle bleiben erhalten.'}
     $settings=New-Object Windows.Forms.CheckBox;$settings.Text='Technische Einstellungen und gespeicherte Zugangstokens entfernen';$settings.SetBounds(30,230,660,40);$form.Controls.Add($settings)
     $null=New-Label $form 'Ohne Modellentfernung bleibt die deaktivierte WSL-Umgebung erhalten. Downloadarchive und andere WSL-Umgebungen bleiben erhalten. Auch Aufnahmen auf verbundenen Rechnern vorher beenden.' 30 285 660 75
     $go=New-Button $form 'Deinstallieren' 490 385 200;$go.DialogResult='OK'
@@ -81,7 +87,11 @@ function Show-KienzledokuUninstall {
             Assert-KienzledokuTree $installed.Client
             if($settings.Checked){Assert-KienzledokuTree (Join-Path $env:LOCALAPPDATA 'kienzledoku record')}
         }
-        if($server.Checked){
+        if($server.Checked -and $managed){
+            $scriptPath=Join-Path $PSScriptRoot 'server/windows/RemoveService.ps1'
+            $job=Start-Process "$env:windir\System32\WindowsPowerShell\v1.0\powershell.exe" -Verb RunAs -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "'+$scriptPath+'"') -Wait -PassThru
+            if($job.ExitCode){throw 'Der Dienst konnte nicht stillgelegt werden.'}
+        }elseif($server.Checked){
             Assert-KienzledokuPath $installed.ServerConfig
             $cfg=Get-Content -LiteralPath $installed.ServerConfig -Raw|ConvertFrom-Json
             if([IO.Path]::GetFullPath($installed.ServerConfig) -ne [IO.Path]::GetFullPath((Join-Path $cfg.InstallDirectory 'config.json'))){throw 'Serverkonfiguration stimmt nicht mit dem Installationspfad überein.'}
@@ -153,7 +163,7 @@ function Remove-KienzleBench([string]$ProgramsMenu) {
     }
 }
 
-function Install-KienzledokuMaintenance {
+function Install-KienzledokuMaintenance([bool]$WithBench=$true) {
     $destination=Join-Path $env:LOCALAPPDATA 'Programs/kienzledoku Setup'
     . (Join-Path $PSScriptRoot 'Update.ps1')
     $installed=Get-KienzledokuComponents
@@ -171,12 +181,12 @@ function Install-KienzledokuMaintenance {
     $args='-NoProfile -ExecutionPolicy Bypass -STA -File "'+(Join-Path $destination 'Setup.ps1')+'" -Uninstall'
     $reg='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\kienzledoku'
     New-Item -Force $reg|Out-Null
-    foreach($entry in @(@('DisplayName','kienzledoku'),@('DisplayVersion','1.9.2'),@('Publisher','Dr. Thomas Kienzle'),@('UninstallString','"'+$ps+'" '+$args))){Set-ItemProperty $reg -Name $entry[0] -Value $entry[1]}
+    foreach($entry in @(@('DisplayName','kienzledoku'),@('DisplayVersion','2.1.6'),@('Publisher','Dr. Thomas Kienzle'),@('UninstallString','"'+$ps+'" '+$args))){Set-ItemProperty $reg -Name $entry[0] -Value $entry[1]}
     $shell=New-Object -ComObject WScript.Shell
     $shortcut=$shell.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Programs')) 'kienzledoku deinstallieren.lnk'))
     $shortcut.TargetPath=$ps;$shortcut.Arguments=$args;$shortcut.Save()
     Complete-CodeUpdate $transaction
-    Install-KienzleBench $PSScriptRoot ([Environment]::GetFolderPath('Programs'))
+    if($WithBench){Install-KienzleBench $PSScriptRoot ([Environment]::GetFolderPath('Programs'))}
 }
 
 function Complete-KienzledokuUninstall($installed,[bool]$RemovedServer,[bool]$RemovedModels) {

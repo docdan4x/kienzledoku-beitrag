@@ -330,7 +330,7 @@ function Get-Hardware {
     }
     $addresses = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object {
         $_.IPAddress -ne '127.0.0.1' -and $_.IPAddress -notlike '169.254.*' -and $_.InterfaceAlias -notlike 'vEthernet*'
-    } | Select-Object IPAddress, InterfaceAlias)
+    } | Select-Object IPAddress, InterfaceAlias, PrefixLength)
     [pscustomobject]@{ Build=[int]$os.BuildNumber; Architecture=$env:PROCESSOR_ARCHITECTURE; RamBytes=$ram; Gpus=$gpu; Addresses=$addresses }
 }
 function Get-LocalGpuRoles($Config) {

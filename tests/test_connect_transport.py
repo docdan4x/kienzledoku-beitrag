@@ -10,6 +10,8 @@ from pathlib import Path
 import ssl
 import threading
 import unittest
+from unittest.mock import patch
+import tempfile
 
 from kienzledoku_connect import ConnectProxy
 from kienzledoku_config import defaults
@@ -42,7 +44,20 @@ class ConnectTransportTests(unittest.TestCase):
         cfg = defaults()['connection']
         cfg.update(target='https://127.0.0.1:%d/aps/fhir/api/r4' % self.target.server_address[1],
                    ca_file=str(fixture / 'localhost-cert.pem'))
-        self.proxy = ConnectProxy(cfg, binary=BINARY)
+        # Build this test executable via go test -c. Only its TestMain uses
+        # KD_TEST_SYSTEM_FILE. Never change a real workstation configuration.
+        directory = self.enterContext(tempfile.TemporaryDirectory())
+        system = Path(directory) / 'kienzledoku.toml'
+        system.write_text('version = 2\n[t2med]\ntarget = %s\nca_file = %s\ncdn_port = 16570\n'
+                          '[record]\nenabled = true\nmode = "local"\n' %
+                          (json.dumps(cfg['target']), json.dumps(cfg['ca_file'])))
+        with system.open('a') as stream:
+            stream.write('[sms]\nenabled = false\nmode = "local"\n')
+            for module in ('ocr','sumup','befundwand','datenpflege'):
+                stream.write(f'[{module}.workstation]\nenabled = false\nmode = "server"\n'
+                             f'[{module}.service]\nenabled = false\n')
+        with patch.dict(os.environ, KD_TEST_SYSTEM_FILE=str(system)):
+            self.proxy = ConnectProxy(cfg, binary=BINARY)
     def tearDown(self):
         self.proxy.close()
         self.assertIsNotNone(self.proxy.process.poll())

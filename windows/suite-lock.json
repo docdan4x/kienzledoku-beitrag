@@ -1,0 +1,19 @@
+{
+  "suite.tar.gz": {
+    "file": "linux-2.1.4/kienzledoku-2.1.4-linux-x86_64.tar.gz",
+    "sha256": "d97b1a3a06f55dac2f738e962e209d87e7fe03fd39d0f36d31fdf31b8c68dd8b"
+  },
+  "sms.zip": {
+    "file": "kienzledoku-sms-2.1.2/kienzledoku-sms-2.1.2-windows-x86_64-workstation.zip",
+    "sha256": "94e11baf90598284862f51da51754548a4eca3507be065989e8b8a066a8925f6"
+  },
+  "diktat.zip": {
+    "file": "kienzledoku-diktat-windows-1.1/KienzleDoku-Diktat-1.1-Windows-x64.zip",
+    "sha256": "ebac0aa04cc7108e742e775d877390ca7ccc3b924fd44cfecd4a04c86d9562ad"
+  },
+  "php.zip": {
+    "tool": "php.zip",
+    "url": "https://windows.php.net/downloads/releases/php-8.4.28-nts-Win32-vs17-x64.zip",
+    "sha256": "c1f9280588b7b6ad7b518969022f0b0175f106fab9d0639ad0e4ce7cd47ac1ed"
+  }
+}
