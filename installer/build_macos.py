@@ -38,7 +38,7 @@ def build(arch,output,cache,product_key_file=None):
 def _build(arch,output,cache,product):
     for source, marker in (
         ('KienzledokuInstaller.m', f'KienzledokuInstallerVersion = @"{VERSION}"'),
-        ('KienzledokuWindow.m', f'self.window.title = @"kienzledoku record {VERSION}"'),
+        ('KienzledokuWindow.m', f'self.window.title = @"KienzleDoku record {VERSION}"'),
         ('KienzledokuWindow.m', f'@"kienzledoku-record/{VERSION}"'),
     ):
         if marker not in (ROOT/'native'/source).read_text(encoding='utf-8'):

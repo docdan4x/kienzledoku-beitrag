@@ -1,5 +1,5 @@
 // kienzleconnect is a launcher and a session-scoped HTTP credential proxy.
-// FHIR bodies, patient selection and write decisions belong to Record.
+// The calling module owns patient selection, request bodies and write decisions.
 package main
 
 import (
@@ -8,11 +8,9 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	"crypto/tls"
-	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -21,7 +19,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -32,6 +30,7 @@ var apiKey = embeddedAPIKey()
 const capabilityHeader = "X-Kienzledoku-Connect-Token"
 
 type proxyConfig struct {
+	Role             string `json:"role,omitempty"`
 	Target           string `json:"target"`
 	CAFile           string `json:"ca_file"`
 	AllowInsecureTLS bool   `json:"allow_insecure_tls"`
@@ -39,13 +38,13 @@ type proxyConfig struct {
 
 func targetURL(raw string) (*url.URL, error) {
 	u, err := url.Parse(raw)
-	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Opaque != "" {
+	if err != nil || invalidText(raw) || strings.ContainsAny(raw, "?#%") || strings.HasSuffix(u.Host, ":") || u.Port() == "0" || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Opaque != "" {
 		return nil, errors.New("ungueltiges HTTPS-FHIR-Ziel")
 	}
-	if strings.TrimRight(u.Path, "/") != "/aps/fhir/api/r4" || u.RawPath != "" {
+	if strings.TrimSuffix(u.Path, "/") != "/aps/fhir/api/r4" || u.RawPath != "" {
 		return nil, errors.New("ungueltiger FHIR-Basispfad")
 	}
-	if _, err = net.LookupPort("tcp", portOrDefault(u)); err != nil {
+	if n, e := strconv.Atoi(portOrDefault(u)); e != nil || n < 1 || n > 65535 {
 		return nil, errors.New("ungueltiger Port")
 	}
 	u.Path = strings.TrimRight(u.Path, "/")
@@ -87,7 +86,9 @@ func transportFailureReason(err error) string {
 	var dns *net.DNSError
 	var network net.Error
 	switch {
-	case errors.As(err, &certificate):
+	case errors.Is(err, errPinMismatch):
+		return "tls_certificate_changed"
+	case errors.Is(err, errPinInvalid), errors.As(err, &certificate):
 		return "tls_certificate"
 	case errors.Is(err, syscall.EACCES), errors.Is(err, syscall.EPERM):
 		return "permission_denied"
@@ -122,7 +123,18 @@ func transportFailureReason(err error) string {
 	return "transport"
 }
 
-func proxyHandler(target *url.URL, token, localHost string, transport http.RoundTripper) http.Handler {
+type proxyMode string
+
+const (
+	recordProxy  proxyMode = "serve-stdio"
+	ocrProxy     proxyMode = "serve-ocr-stdio"
+	ocrCDNPrefix           = "/_ocr_cdn"
+)
+
+func proxyHandler(mode proxyMode, target *url.URL, token, localHost string, transport http.RoundTripper) http.Handler {
+	return proxyWithCDN(mode, target, token, localHost, transport, 16570)
+}
+func proxyWithCDN(mode proxyMode, target *url.URL, token, localHost string, transport http.RoundTripper, cdnPort int) http.Handler {
 	proxy := &httputil.ReverseProxy{
 		Rewrite: func(p *httputil.ProxyRequest) {
 			p.Out.URL.Scheme = target.Scheme
@@ -143,7 +155,22 @@ func proxyHandler(target *url.URL, token, localHost string, transport http.Round
 					delete(p.Out.Header, key)
 				}
 			}
-			p.Out.Header.Set("X-API-Key", apiKey)
+			if prefix := cdnPrefix(mode, suffix); prefix != "" {
+				// The document service receives only the module's bearer credential.
+				headers := make(http.Header)
+				for _, name := range []string{"Authorization", "Accept", "Accept-Encoding"} {
+					for _, value := range p.Out.Header.Values(name) {
+						headers.Add(name, value)
+					}
+				}
+				p.Out.Header = headers
+				p.Out.URL.Host = net.JoinHostPort(target.Hostname(), strconv.Itoa(cdnPort))
+				p.Out.Host = p.Out.URL.Host
+				p.Out.URL.Path = strings.TrimPrefix(suffix, prefix)
+				p.Out.URL.RawPath = strings.TrimPrefix(rawSuffix, prefix)
+			} else {
+				p.Out.Header.Set("X-API-Key", apiKey)
+			}
 		},
 		Transport: transport,
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
@@ -153,6 +180,9 @@ func proxyHandler(target *url.URL, token, localHost string, transport http.Round
 			message := "T2med konnte nicht gelesen werden. Verbindung und TLS-Einstellungen pruefen."
 			if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions {
 				message = "T2med-Antwort fehlt. Schreibausgang in T2med pruefen; nicht automatisch wiederholen."
+			}
+			if errors.Is(err, errPinMismatch) {
+				message = "Serverzertifikat geändert. Fingerabdruck in Connect prüfen und erneut freigeben."
 			}
 			json.NewEncoder(w).Encode(map[string]string{
 				"error": "connect_transport", "reason": transportFailureReason(err), "message": message,
@@ -167,6 +197,25 @@ func proxyHandler(target *url.URL, token, localHost string, transport http.Round
 		}
 		if r.URL.IsAbs() || !safePath(r.URL.EscapedPath()) || r.Header.Get("Upgrade") != "" {
 			http.Error(w, "Ungueltiger Request", http.StatusBadRequest)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, ocrCDNPrefix) || strings.HasPrefix(r.URL.Path, "/_cdn") {
+			prefix := cdnPrefix(mode, r.URL.Path)
+			if prefix == "" || r.Method != http.MethodGet || !strings.HasPrefix(r.URL.EscapedPath(), prefix+"/cdn/") || len(r.Header.Values("Authorization")) != 1 || !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
+				http.Error(w, "CDN-Aufruf nicht erlaubt", http.StatusForbidden)
+				return
+			}
+		}
+		if proxyModule(mode) == "befundwand" && r.Method != http.MethodGet {
+			http.Error(w, "Befundwand erlaubt nur Lesezugriffe", http.StatusMethodNotAllowed)
+			return
+		}
+		if proxyModule(mode) == "datenpflege" && !datenpflegeRequest(r) {
+			http.Error(w, "Methode für Datenpflege nicht erlaubt", http.StatusMethodNotAllowed)
+			return
+		}
+		if mode == ocrProxy && r.Method != http.MethodGet && !(r.Method == http.MethodPost && r.URL.Path == "/Observation") {
+			http.Error(w, "Methode fuer OCR nicht erlaubt", http.StatusMethodNotAllowed)
 			return
 		}
 		switch r.Method {
@@ -191,37 +240,44 @@ func proxyHandler(target *url.URL, token, localHost string, transport http.Round
 	})
 }
 
-func serve(input io.Reader, output io.Writer) error {
+func serve(mode proxyMode, input io.Reader, output io.Writer) error {
+	return serveAt(systemPath(), mode, input, output)
+}
+func serveAt(path string, mode proxyMode, input io.Reader, output io.Writer) error {
 	reader := bufio.NewReaderSize(input, 32769)
 	line, err := reader.ReadSlice('\n')
 	if err != nil || len(line) > 32768 {
 		return errors.New("ungueltiger Startauftrag")
 	}
 	var cfg proxyConfig
-	decoder := json.NewDecoder(strings.NewReader(string(line)))
-	decoder.DisallowUnknownFields()
-	if decoder.Decode(&cfg) != nil {
-		return errors.New("ungueltiger Startauftrag")
+	if !strictJSON(strings.NewReader(string(line)), &cfg) || strings.TrimSpace(string(line)) == "null" {
+		return errors.New("Ungültiger Startauftrag.")
 	}
+	c, err := loadConfig(path)
+	if err != nil {
+		return err
+	}
+	id := proxyModule(mode)
+	if cfg == (proxyConfig{}) && id != "record" {
+		cfg = proxyConfig{Target: c.T2med.Target, CAFile: c.T2med.CAFile}
+	}
+	// Keep the initial role for every subsequent dial, even if the other
+	// role is activated while this session is open.
+	if cfg.Role == "" {
+		cfg.Role = c.Modules[id].proxyRole(id)
+	}
+	if err := c.checkProxy(id, cfg); err != nil {
+		return err
+	}
+	cfg.Target = c.T2med.Target
 	target, err := targetURL(cfg.Target)
 	if err != nil {
 		return err
 	}
-	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: cfg.AllowInsecureTLS} // explicit installation-only exception
-	if cfg.CAFile != "" {
-		roots, e := x509.SystemCertPool()
-		if e != nil {
-			roots = x509.NewCertPool()
-		}
-		pem, e := os.ReadFile(cfg.CAFile)
-		if e != nil || !roots.AppendCertsFromPEM(pem) {
-			return errors.New("CA-Zertifikat kann nicht geladen werden")
-		}
-		tlsConfig.RootCAs = roots
+	transport, err := sessionTransport(path, id, c, cfg)
+	if err != nil {
+		return err
 	}
-	transport := &http.Transport{Proxy: nil, TLSClientConfig: tlsConfig, DisableKeepAlives: true,
-		DisableCompression: true, DialContext: (&net.Dialer{Timeout: 10 * time.Second}).DialContext,
-		TLSHandshakeTimeout: 10 * time.Second, ResponseHeaderTimeout: 30 * time.Second}
 	// Disable keep-alive avoids transport replay on stale reused connections,
 	// including POSTs with idempotency headers. No redirect-following client.
 	defer transport.CloseIdleConnections()
@@ -235,12 +291,21 @@ func serve(input io.Reader, output io.Writer) error {
 		return err
 	}
 	token := base64.RawURLEncoding.EncodeToString(tokenBytes)
-	server := &http.Server{Handler: proxyHandler(target, token, listener.Addr().String(), transport),
+	server := &http.Server{Handler: proxyWithCDN(mode, target, token, listener.Addr().String(), transport, c.T2med.CDNPort),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 60 * time.Second, WriteTimeout: 65 * time.Second,
 		IdleTimeout: 15 * time.Second, MaxHeaderBytes: 32768}
 	defer server.Close()
 	go server.Serve(listener)
-	if err := json.NewEncoder(output).Encode(map[string]string{"url": "http://" + listener.Addr().String(), "token": token}); err != nil {
+	handshake := map[string]any{"url": "http://" + listener.Addr().String(), "token": token}
+	if id == "datenpflege" {
+		handshake["target"] = target.String()
+		handshake["launch_urls"] = c.T2med.LaunchURLs
+		handshake["cdn_port"] = c.T2med.CDNPort
+	}
+	if mode == ocrProxy {
+		handshake["ocr"] = 1
+	}
+	if err := json.NewEncoder(output).Encode(handshake); err != nil {
 		return err
 	}
 	// Parent owns this session. Pipe closure ends the listener and credentials.
@@ -290,53 +355,6 @@ func recordRuntime(root, platform, override string) (string, string, error) {
 	return python, script, nil
 }
 
-func launch(args []string) error {
-	executable, err := os.Executable()
-	if err != nil {
-		return errors.New("Programmverzeichnis fehlt")
-	}
-	root := filepath.Dir(executable)
-	if len(args) > 1 {
-		return errors.New("ungueltiger Aufruf")
-	}
-	mode := "--settings"
-	link := ""
-	if len(args) == 1 {
-		link = args[0]
-		if len(link) > 65536 {
-			return errors.New("Aufruf zu gross")
-		}
-		u, err := url.Parse(link)
-		if err != nil || u.Scheme != "kienzledoku" || u.Host != "record" || (u.Path != "" && u.Path != "/") || u.User != nil || u.Fragment != "" {
-			return errors.New("nur kienzledoku://record ist in dieser Version installiert")
-		}
-		mode = "--deep-link-stdin"
-	}
-	python, script, err := recordRuntime(root, runtime.GOOS, os.Getenv("KIENZLEDOKU_PYTHON"))
-	if err != nil {
-		return err
-	}
-	cmd := exec.Command(python, script, "--from-connect", mode)
-	cmd.Dir = root
-	cmd.Stdin = strings.NewReader(link)
-	cmd.Stdout = io.Discard
-	cmd.Stderr = io.Discard
-	if err := cmd.Start(); err != nil {
-		return errors.New("Record konnte nicht gestartet werden")
-	}
-	if err := cmd.Wait(); err != nil {
-		var status *exec.ExitError
-		if errors.As(err, &status) {
-			if status.ExitCode() == 9009 {
-				return errors.New("Die konfigurierte Python-Laufzeit konnte Record nicht starten (Code 9009). Bitte die vollstaendige Record-Installation und gegebenenfalls KIENZLEDOKU_PYTHON pruefen.")
-			}
-			return fmt.Errorf("kienzledoku record wurde mit Fehlercode %d beendet. Bitte das Record-Diagnoseprotokoll pruefen.", status.ExitCode())
-		}
-		return errors.New("Der Record-Prozess konnte nicht abgeschlossen werden")
-	}
-	return nil
-}
-
 // A one-shot URL pipe may end with LF or CRLF. Embedded control characters
 // remain invalid; they must never become a second launch or a CLI argument.
 func readLaunchURL(input io.Reader) (string, error) {
@@ -352,28 +370,27 @@ func readLaunchURL(input io.Reader) (string, error) {
 	return link, nil
 }
 
-func main() {
-	var err error
-	if len(os.Args) == 2 && os.Args[1] == "--deep-link-stdin" {
-		link, readErr := readLaunchURL(os.Stdin)
-		if readErr != nil {
-			reportError("ungueltiger Aufruf")
-			os.Exit(1)
+func proxyModule(mode proxyMode) string {
+	if mode == recordProxy {
+		return "record"
+	}
+	for _, id := range moduleIDs {
+		if id != "record" && string(mode) == "serve-"+id+"-stdio" {
+			return id
 		}
-		err = launch([]string{link})
-		if err != nil {
-			reportError(err.Error())
-			os.Exit(1)
+	}
+	return ""
+}
+
+func cdnPrefix(mode proxyMode, path string) string {
+	if mode == ocrProxy && strings.HasPrefix(path, ocrCDNPrefix+"/cdn/") {
+		return ocrCDNPrefix
+	}
+	switch proxyModule(mode) {
+	case "ocr", "befundwand", "datenpflege":
+		if strings.HasPrefix(path, "/_cdn/cdn/") {
+			return "/_cdn"
 		}
-		return
 	}
-	if len(os.Args) == 2 && os.Args[1] == "serve-stdio" {
-		err = serve(os.Stdin, os.Stdout)
-	} else {
-		err = launch(os.Args[1:])
-	}
-	if err != nil {
-		reportError(err.Error())
-		os.Exit(1)
-	}
+	return ""
 }

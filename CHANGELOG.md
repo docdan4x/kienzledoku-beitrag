@@ -1,5 +1,45 @@
 # Änderungsprotokoll
 
+## 2.1.5 · macOS
+
+- Versionsnummer von Installer, Record und Commander mit Linux und Windows abgeglichen. Der Funktionsumfang und die Versionen der übrigen Module bleiben gegenüber macOS 2.1.4 unverändert.
+
+## 2.1.4 · macOS
+
+- Installer und Connect erklären die optionale IP-Beschränkung für die iPad-Verwaltung. Der Linux-Installer 2.1.4 lässt sie bei einer Neueinrichtung ausgeschaltet und schlägt bei einem Update die bisherige Einstellung vor.
+- Lehnt der Server die Verwaltung mit HTTP 403 ab, weist Connect auf die mögliche IP-Beschränkung hin. HTTPS, Kopplungscode und T2med-Prüfung bleiben unverändert.
+- Connect trägt weiterhin die Modulversion 2.2.0. Der Installer erkennt die geänderte App am Paketinhalt.
+
+## 2.1.3 · macOS
+
+- Der Abschluss bietet „Installer beenden“ und „Weitere Änderungen“.
+- Connect 2.2.0 verwaltet die gemeinsamen iPads am Datenpflege-Server 1.1.0. Das Standardgerät wird pro Mac gewählt.
+- Zuerst den Linux-Server aktualisieren und die IP-Adressen der berechtigten Arbeitsplätze für die Verwaltung freigeben. Am Mac genügen die HTTPS-Adresse und bei Bedarf eine CA-Datei oder ein nach Prüfung freigegebenes Zertifikat.
+- Updates erhalten eigene Ports, lokale Gerätezuordnungen und Zertifikatsbindungen. Eine vorhandene Schlüsseldatei bleibt unverändert.
+
+## 2.1.1 · macOS
+
+- Beide DMGs enthalten die universelle Mac-Befundwand 1.6.4. Bestehende Serverzuordnungen und Profile der Reihe 2.1 bleiben verwendbar.
+- Die Änderung am Befundwand-Webserver betrifft Linux und WSL. Die HTTPS-Adresse am Mac bleibt gleich.
+
+## 2.1 · macOS
+
+- Gemeinsamer Installer mit Vorauswahl, Systemprüfung, Aktualisierung, Reparatur und übertragbaren Arbeitsplatzprofilen.
+- T2med-Zertifikate für FHIR und CDN im Installer prüfen und ausdrücklich freigeben. Änderungen werden unter Revisionskontrolle gespeichert.
+- SMS-Programmrechte für mehrere Mac-Konten reparieren. Die App-Aktualisierung erhält deaktivierte Module und Serverrollen.
+- Record entfernt seine Arbeitsplatzzuordnung bei der Deinstallation. Commander prüft den gewählten Port und bietet die Wiederaufnahme der Modellauswahl an.
+
+## 1.9.2 — macOS, 06.12.2026
+
+- Record startet mit dem residenten Modell. Für „Neu zusammenfassen“ lassen sich installierte Modelle derselben Stufe einzeln wählen. Ältere Commander liefern weiterhin ihre Qualitätsstufen.
+- Beim Wechsel für eine Nachanalyse prüft der Commander nach dem Entladen des bisherigen LLM den gemeinsamen Arbeitsspeicher und den aktuellen Speicherdruck. Eine zweite Einstellung gibt Audio-Modelle bei jedem Wechsel gemäß Betriebsart frei.
+- Der Installer bietet Qwen4 35B-A3B UD-IQ4_XS ohne MTP an. Abgewählte GGUF-Dateien lassen sich einzeln markieren und nach erfolgreicher Installation mit ausdrücklicher Bestätigung entfernen.
+- Beide DMGs enthalten KienzleBench 1.4. Auf Wunsch entlädt der Commander pyannote für den Benchmark und stellt den Ausgangszustand am Sitzungsende oder bei Ablauf der Sitzung wieder her.
+
+## 1.9.1 — macOS, 06.12.2026
+
+- Der Commander-Installer schließt die Installation mit Bonsai 2 und Qwen4 ab. Beim Bereinigen bleiben die aktiven Modelllaufzeiten und die für Whisper benötigten VAD-Dateien erhalten.
+
 ## 1.9 — macOS
 
 - Record holt bei einem Aufruf aus T2med das native Fenster in den Vordergrund. Vor der Übernahme bestätigt der Anwender, dass er die aktuelle Dokumentation geprüft hat.

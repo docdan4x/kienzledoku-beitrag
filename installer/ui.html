@@ -171,6 +171,7 @@
       <div class="loading" id="loading"><div><div class="spinner"></div><strong>Installationsassistent wird geladen</strong><p class="hint">Die Voraussetzungen werden geprüft.</p></div></div>
 
       <section class="page" data-step="1" aria-labelledby="title-1">
+        <div class="notice hidden" id="mac-resume">Frühere Modellauswahl gefunden. <button class="button" type="button" id="mac-recover">Auswahl fortsetzen</button></div>
         <h1 id="title-1">Was möchten Sie einrichten?</h1>
         <p class="lead">Wählen Sie, was auf diesem Mac verwendet werden soll. Sie können Client und Server gemeinsam oder getrennt installieren.</p>
         <div class="card-grid" id="mode-cards">
@@ -219,7 +220,9 @@
               <label><input type="radio" name="network" value="local"> Nur auf diesem Mac</label>
               <label><input type="radio" name="network" value="lan"> Im Praxisnetz (LAN)</label>
             </div>
-            <label class="field"><span>Serveradresse</span><input type="text" id="listen_host" autocomplete="off" spellcheck="false"><small>Für das Praxisnetz normalerweise 0.0.0.0.</small></label>
+            <label class="field"><span>Serveradresse</span><input type="text" id="listen_host" list="mac-addresses" autocomplete="off" spellcheck="false"><small>Für das Praxisnetz normalerweise 0.0.0.0.</small></label>
+            <datalist id="mac-addresses"></datalist>
+            <label id="mac-port" class="field hidden"><span>Commander-Port</span><input id="listen_port" type="number" step="1" min="1024" max="65535"></label>
             <div class="switch-line"><div><strong>Zugriff mit Token schützen</strong><small>Für „Nur auf diesem Mac“ optional, im Praxisnetz empfohlen.</small></div><label class="check-line"><input type="checkbox" id="auth_enabled"><span>Aktiv</span></label></div>
             <div id="server-token-area" class="hidden">
               <label class="field"><span>Server-Token</span><input type="password" id="server_token" autocomplete="new-password" spellcheck="false"></label>
@@ -261,9 +264,16 @@
             <div class="switch-line"><div><strong>Speichernutzung</strong><small>Seriell spart Arbeitsspeicher; parallel beschleunigt Wechsel bei genügend RAM.</small></div><div class="radio-row"><label><input type="radio" name="memory_mode" value="serial"> Seriell</label><label><input type="radio" name="memory_mode" value="parallel"> Parallel</label></div></div>
           </div>
         </div>
-        <div class="panel hidden" id="windows-model-options">
+        <div class="panel hidden" id="model-options">
           <label class="field"><span>Standardstufe für neue Aufnahmen</span><select id="default_model"></select></label>
+          <label class="field" id="reanalysis-policy"><span>Audio-Modelle beim Modellwechsel für eine Nachanalyse</span><select id="reanalysis_unload"><option value="if_needed">Bei knappem Arbeitsspeicher entladen</option><option value="always">Bei jedem Wechsel gemäß Betriebsart entladen</option></select><small>Die automatische Prüfung berücksichtigt den freien und inaktiven gemeinsamen Arbeitsspeicher des Mac und 1.024 MiB Reserve.</small></label>
           <label class="field" id="parallel-model-field"><span>Parallel vorgehaltenes LLM</span><select id="parallel_model"></select><small>Dieses Modell bleibt geladen. Andere installierte Modelle werden bei Bedarf seriell verwendet.</small></label>
+        </div>
+        <div class="notice hidden" id="inventory-unavailable">Der Bestand konnte nicht gelesen werden. Vorhandene Modelle werden beibehalten.</div>
+        <div class="panel hidden" id="model-cleanup">
+          <h2>Abgewählte Modelle entfernen</h2>
+          <div id="cleanup-choices"></div>
+          <label class="check-line hidden" id="cleanup-confirm-row"><input type="checkbox" id="cleanup_confirmed"><span>Die markierten Modelldateien nach erfolgreicher Installation endgültig entfernen.</span></label>
         </div>
         <div class="panel" id="remote-diar-panel">
           <h2 style="margin-top:0">Anderer Commander für Sprechertrennung <span class="hint">(optional)</span></h2>
@@ -315,8 +325,10 @@
         </div>
         <div class="panel">
           <div id="prompt-encoding-notice" class="notice hidden" role="status">Ein gespeicherter Standardprompt enthielt falsch kodierte Umlaute. Hier ist die korrigierte Vorlage vorbelegt; sie wird beim Abschluss der Serverinstallation übernommen.</div>
-          <label class="field"><span>Prompt für die Dokumentation</span><textarea id="prompt" spellcheck="true"></textarea></label>
+          <label class="field"><span>Prompt für die deutsche Dokumentation</span><textarea id="prompt" spellcheck="true"></textarea></label>
           <div class="inline-actions"><button type="button" class="button" id="reset-prompt">Standardprompt wiederherstellen</button><span class="hint" id="prompt-mode-hint"></span></div>
+          <label class="field"><span>Prompt für mehrsprachige Gespräche</span><textarea id="multilingual_prompt" spellcheck="true"></textarea></label>
+          <div class="inline-actions"><button type="button" class="button" id="reset-multi">Mehrsprachigen Standard wiederherstellen</button></div>
         </div>
       </section>
 
@@ -483,10 +495,17 @@
     config.server_role = selected('server_role') || config.server_role;
     config.connection_mode = selected('connection_mode') || config.connection_mode;
     config.network = selected('network') || config.network;
+    if (bootstrap.mac_memory) config.listen_port=Number($('#listen_port').value);
+    if (bootstrap.mac_memory) {
+      for (const id of ['default_model','parallel_model','reanalysis_unload']) config[id] = $('#'+id).value;
+      config.cleanup_models = $$('#cleanup-choices input:checked').map(input => input.value);
+      config.cleanup_confirmed = $('#cleanup_confirmed').checked;
+    }
     config.memory_mode = selected('memory_mode') || config.memory_mode;
     config.asr_model = $('#asr_model').value;
     config.diarization_mode = $('#diarization_mode').value || config.diarization_mode;
-    for (const id of ['t2med_url','commander_url','commander_token','listen_host','server_token','remote_llm_url','remote_llm_token','remote_diar_url','remote_diar_token','hf_token','prompt']) {
+    for (const id of ['t2med_url','commander_url','commander_token','listen_host','server_token','remote_llm_url','remote_llm_token','remote_diar_url','remote_diar_token','hf_token','prompt','multilingual_prompt']) {
+      if (['prompt','multilingual_prompt'].includes(id) && typeof config[id] === 'string' && config[id].replace(/\r\n?/g, '\n') === $('#' + id).value) continue;
       config[id] = $('#' + id).value;
     }
     for (const id of ['t2med_insecure','auth_enabled','asr_on_demand','diarization']) config[id] = $('#' + id).checked;
@@ -558,12 +577,17 @@
     show('#remote-diar-panel', includesServer() && config.server_role !== 'llm' && config.diarization);
     show('#asr-model-field', includesServer() && ['full','asr'].includes(config.server_role));
     show('#asr-demand-row', config.memory_mode === 'serial' && ['full','asr'].includes(config.server_role));
-    show('#windows-model-options', bootstrap.platform === 'windows' && localLLM());
+    show('#model-options', (bootstrap.mac_memory || bootstrap.platform === 'windows') && localLLM());
+    show('#reanalysis-policy', bootstrap.mac_memory && localLLM() && config.server_role !== 'llm');
+    show('#inventory-unavailable', bootstrap.mac_memory && includesServer() && bootstrap.model_inventory_unavailable);
+    if (bootstrap.mac_memory) renderModelCleanup();
     show('#windows-advanced', bootstrap.platform === 'windows' && includesServer());
     show('#parallel-model-field', config.memory_mode === 'parallel');
     show('#diarization-mode-field', config.diarization && config.server_role !== 'llm' && !config.remote_diar_url);
     show('#remote-config', centralConfig());
     show('#prompt-encoding-notice', Boolean(bootstrap.prompt_encoding_repaired) && includesServer() && !centralConfig());
+    $('#multilingual_prompt').readOnly = centralConfig();
+    $('#reset-multi').disabled = centralConfig();
     $('#prompt').readOnly = centralConfig();
     $('#reset-prompt').disabled = centralConfig();
     setText('#prompt-mode-hint', centralConfig() ? 'Vom Commander verwaltet' : 'Ändert nicht die gewählten Felder.');
@@ -581,7 +605,7 @@
     show('#mac-memory-plan', visible);
     if (!visible) return;
     const selection = {};
-    for (const key of ['mode','server_role','selected_models','quality_models','memory_mode','asr_model','diarization','diarization_mode']) {
+    for (const key of ['mode','server_role','selected_models','quality_models','parallel_model','memory_mode','asr_model','diarization','diarization_mode']) {
       selection[key] = config[key];
     }
     selection.remote_llm_url = Boolean(config.remote_llm_url.trim());
@@ -656,15 +680,50 @@
       else delete config.quality_models[quality];
       select.disabled=eligible.length < 2;
     }
-    if (bootstrap.platform === 'windows') { renderWindowsModelOptions(); renderGpuEstimate(); }
+    if (bootstrap.mac_memory || bootstrap.platform === 'windows') renderModelOptions();
+    if (bootstrap.platform === 'windows') renderGpuEstimate();
+    if (bootstrap.mac_memory) renderModelCleanup();
   }
 
-  function renderWindowsModelOptions() {
+  function renderModelCleanup() {
+    const choices = $('#cleanup-choices');
+    const candidates = includesServer() ? bootstrap.models.filter(model => model.installed_bytes > 0 &&
+      !(localLLM() && config.selected_models.includes(model.id))) : [];
+    show('#model-cleanup', candidates.length > 0);
+    const selection = JSON.stringify([config.mode, config.server_role, localLLM(), config.selected_models, candidates.map(model => model.id)]);
+    if (choices.dataset.selection === selection) return;
+    choices.dataset.selection = selection;
+    choices.replaceChildren();
+    config.cleanup_models = [];
+    config.cleanup_confirmed = false;
+    $('#cleanup_confirmed').checked = false;
+    show('#cleanup-confirm-row', false);
+    for (const model of candidates) {
+      const row = document.createElement('label');
+      row.className = 'check-line';
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.value = model.id;
+      box.addEventListener('change', () => {
+        $('#cleanup_confirmed').checked = false;
+        syncConfig();
+        show('#cleanup-confirm-row', config.cleanup_models.length > 0);
+        validated = false;
+      });
+      row.append(box, document.createTextNode(model.label + ' · ' + modelSize(model.installed_bytes)));
+      choices.append(row);
+    }
+  }
+
+  function renderModelOptions() {
     for (const id of ['default_model','parallel_model']) {
       const select=$('#'+id); const previous=config[id]; select.replaceChildren();
-      const eligible=bootstrap.models.filter(m=>config.selected_models.includes(m.id) && (id==='parallel_model' ? m.parallel_supported : Object.values(config.quality_models).includes(m.id)));
+      const eligible=bootstrap.models.filter(m=>config.selected_models.includes(m.id) && (id==='parallel_model' ? (bootstrap.mac_memory ? m.supported : m.parallel_supported) : Object.values(config.quality_models).includes(m.id)));
       for (const model of eligible) { const option=document.createElement('option'); option.value=model.id; option.textContent=(id==='default_model' ? ({basis:'Basis',gruendlich:'Gründlich',sehr_gruendlich:'Sehr gründlich'}[model.quality])+' — ' : '')+model.label; select.append(option); }
-      select.value=eligible.some(m=>m.id===previous) ? previous : eligible[0]?.id || '';
+      const savedGradeModel = ['basis','gruendlich','sehr_gruendlich'].map(grade => config.quality_models[grade]).find(Boolean);
+      const preferred = id === 'parallel_model' ? config.default_model : savedGradeModel;
+      const fallback = bootstrap.mac_memory && eligible.some(m => m.id === preferred) ? preferred : eligible[0]?.id;
+      select.value = eligible.some(m => m.id === previous) ? previous : fallback || '';
       config[id]=select.value; select.disabled=eligible.length<2;
     }
   }
@@ -701,10 +760,12 @@
   }
 
   function readInitialValues() {
+    if (bootstrap.mac_memory) $('#listen_port').value=config.listen_port ?? 8185;
     setRadio('mode', config.mode); setRadio('server_role', config.server_role); setRadio('connection_mode', config.connection_mode); setRadio('network', config.network); setRadio('memory_mode', config.memory_mode);
+    if (bootstrap.mac_memory) $('#reanalysis_unload').value = config.reanalysis_unload || 'if_needed';
     $('#asr_model').value = config.asr_model || 'large-v3';
     $('#diarization_mode').value = config.diarization_mode || (config.memory_mode === 'parallel' ? 'resident' : 'serial');
-    for (const id of ['t2med_url','commander_url','commander_token','listen_host','server_token','remote_llm_url','remote_llm_token','remote_diar_url','remote_diar_token','hf_token','prompt']) $('#' + id).value = config[id] || '';
+    for (const id of ['t2med_url','commander_url','commander_token','listen_host','server_token','remote_llm_url','remote_llm_token','remote_diar_url','remote_diar_token','hf_token','prompt','multilingual_prompt']) $('#' + id).value = config[id] || '';
     for (const id of ['t2med_insecure','auth_enabled','asr_on_demand','diarization']) $('#' + id).checked = Boolean(config[id]);
   }
 
@@ -782,7 +843,7 @@
     show('#server-token-finish-row', Boolean(token)); setText('#finish-server-token', token);
     const hasClient = Boolean(status.client_installed);
     show('#client-guide', hasClient);
-    if (bootstrap.separate_client && hasClient) setText('#client-guide > p', 'Die Arbeitsplatz-Einstellungen sind gespeichert. Ziehen Sie KienzleDoku.app nach Programme. Hinterlegen Sie anschließend diese Adresse in T2med.');
+    if (bootstrap.separate_client && hasClient) setText('#client-guide > p', 'Die Arbeitsplatz-Einstellungen sind gespeichert. Öffnen Sie KienzleDoku Installer für die Einrichtung von Record und Connect. Hinterlegen Sie anschließend diese Adresse in T2med.');
     const launchAddress = $('#launch-url');
     launchAddress.replaceChildren();
     (status.launch_url || '').split(/(?=[?&])/).forEach((part, index) => {
@@ -892,7 +953,7 @@
     try {
       const result = await api('/api/probe', { method: 'POST', body: { url, token } });
       remoteFields = (result.fields || []).map(id => bootstrap.fields.find(field => field.id === id) || { id, label: id });
-      config.fields = remoteFields.map(field => field.id); config.prompt = result.prompt || ''; $('#prompt').value = config.prompt; renderFields();
+      config.fields = remoteFields.map(field => field.id); config.prompt = result.prompt || ''; $('#prompt').value = config.prompt; $('#multilingual_prompt').value = result.multilingual_prompt || ''; renderFields();
       const profiles = (result.profiles || []).map(profile => profile.label + (profile.model_label ? ' – ' + profile.model_label : '')).join(', ');
       setText('#probe-result', profiles ? 'Verbindung erfolgreich. Profile: ' + profiles : 'Verbindung erfolgreich.');
     } catch (error) { setText('#probe-result', error.message); }
@@ -928,15 +989,20 @@
       }
     });
     $('#remote_diar_url').addEventListener('input', () => { if (bootstrap.mac_memory) refreshMacMemory(); });
+    $('#cleanup_confirmed').addEventListener('change', () => { syncConfig(); validated = false; });
     $('#generate-token').addEventListener('click', async () => {
       try { const result = await api('/api/token', { method: 'POST', body: {} }); config.server_token = result.token; $('#server_token').value = result.token; validated = false; }
       catch (error) { setText('#footer-status', error.message); }
     });
-    $$('#quality-basis,#quality-gruendlich,#quality-sehr_gruendlich').forEach(select=>select.addEventListener('change',()=>{syncConfig();if(bootstrap.platform==='windows')renderWindowsModelOptions();}));
+    $$('#quality-basis,#quality-gruendlich,#quality-sehr_gruendlich').forEach(select=>select.addEventListener('change',()=>{syncConfig();if(bootstrap.mac_memory || bootstrap.platform==='windows')renderModelOptions();}));
     $('#remote_diar_url').addEventListener('input',()=>{$('#remote_diar_token').value='';});
     $('#remote_llm_url').addEventListener('input',()=>{$('#remote_llm_token').value='';});
     $('#commander_url').addEventListener('input',()=>{$('#commander_token').value='';});
     $('#reset-prompt').addEventListener('click', () => { const activeFields = [...config.fields]; config.prompt = bootstrap.default_prompt; $('#prompt').value = bootstrap.default_prompt; config.fields = activeFields; validated = false; });
+    $('#reset-multi').addEventListener('click', () => {
+      config.multilingual_prompt = bootstrap.default_multilingual_prompt;
+      $('#multilingual_prompt').value = config.multilingual_prompt; validated = false;
+    });
     $('#probe-server').addEventListener('click', probeServer);
     $('#back').addEventListener('click', () => { if (currentStep > 1 && !installing) { currentStep--; renderStep(); } });
     $('#next').addEventListener('click', async () => {
@@ -965,14 +1031,25 @@
   async function initialize() {
     try {
       bootstrap = await api('/api/bootstrap'); config = clone(bootstrap.defaults);
+      if (bootstrap.mac_memory) {
+        show('#mac-port',true);
+        const addresses=bootstrap.hardware.lan_addresses || [];
+        for (const address of addresses) $('#mac-addresses').append(new Option(address,address));
+        if (addresses.length) $('#listen_host').nextElementSibling.textContent='Erkannt · '+addresses.join(', ')+' · 0.0.0.0 für alle Schnittstellen';
+        show('#mac-resume',!!bootstrap.resume);
+        $('#mac-recover').onclick=()=>{
+          Object.assign(config,clone(bootstrap.resume));
+          readInitialValues();renderModels();applyVisibility();show('#mac-resume',false);
+        };
+      }
       if (bootstrap.separate_client) {
         setText('#title-1','Commander einrichten');
-        setText('[data-step="1"] .lead', 'Der Installer richtet den Commander auf diesem Mac ein. Für Record und Connect ziehen Sie KienzleDoku.app aus der DMG nach Programme.');
+        setText('[data-step="1"] .lead', 'Der Installer richtet den Commander auf diesem Mac ein. Record und Connect richten Sie in KienzleDoku Installer ein.');
         $('#mode-cards input[value="client"]').closest('label').hidden = true;
         $('#mode-cards input[value="client"]').closest('label').style.display = 'none';
         const combined = $('#mode-cards input[value="combined"]').closest('label');
         combined.querySelector('strong').textContent = 'Diesen Mac auch als Arbeitsplatz einrichten';
-        combined.querySelector('small').textContent = 'Client und Server. T2med und den lokalen Commander für die separate KienzleDoku.app konfigurieren.';
+        combined.querySelector('small').textContent = 'Client und Server. T2med und den lokalen Commander für die KienzleDoku record.app konfigurieren.';
         for (const input of $$('input[name="uninstall_mode"]')) {
           if (input.value !== 'server') input.closest('label').style.display = 'none';
         }

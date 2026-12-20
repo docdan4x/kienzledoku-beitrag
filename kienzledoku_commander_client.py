@@ -20,7 +20,7 @@ LEGACY_LABELS = {
 QUALITIES = LEGACY_QUALITIES
 LABELS = LEGACY_LABELS
 FINALIZED_HEADER = "X-Kienzledoku-Recording-Finalized"
-QUALITY_RE = re.compile(r"[a-z0-9][a-z0-9_]{0,63}\Z")
+QUALITY_RE = re.compile(r"@?[a-z0-9][a-z0-9_]{0,63}\Z")
 
 
 class CommanderRequestError(RuntimeError):
@@ -180,13 +180,17 @@ class CommanderClient:
             fields = validate_fields(value["fields"])
             prompt = value["prompt"]
             prompt_template = value["prompt_template"]
+            multilingual = value.get("multilingual_prompt")
+            if multilingual is not None and (not isinstance(multilingual, str)
+                    or not multilingual.strip() or len(multilingual) > 204000):
+                raise ValueError()
             if (not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 200000
                     or not isinstance(prompt_template, str) or len(prompt_template) > 200000):
                 raise ValueError()
         except (KeyError, TypeError, ValueError):
             raise RuntimeError("Commander liefert keine gültige Dokumentationskonfiguration.") from None
         return {"fields": fields, "prompt": prompt, "prompt_template": prompt_template,
-                "legacy": False}
+                "legacy": False, **({"multilingual_prompt": multilingual} if multilingual else {})}
 
     def runtime_status(self):
         value = self.request("/v1/runtime/status", timeout=12)
@@ -244,7 +248,7 @@ class CommanderClient:
     def profiles(self):
         value = self.request("/v1/runtime/profiles", timeout=3)
         try:
-            raw_profiles = value["data"]
+            raw_profiles = value.get("model_options", value["data"])
             if not isinstance(raw_profiles, list) or not raw_profiles or len(raw_profiles) > 64:
                 raise ValueError()
             profiles = []
@@ -284,13 +288,13 @@ class CommanderClient:
             if any(profile.get("fallback") is not None and profile["fallback"] not in ids
                    for profile in profiles):
                 raise ValueError()
-            if self.default_quality != "auto" and self.default_quality not in ids:
+            if "model_options" not in value and self.default_quality != "auto" and self.default_quality not in ids:
                 raise ValueError()
             return profiles
         except (KeyError, TypeError, ValueError):
             raise RuntimeError("Commander liefert keine gültigen Qualitätsprofile.") from None
 
-    def extract(self, transcript, quality, profiles, recording_finalized=False, fields=None):
+    def extract(self, transcript, quality, profiles, recording_finalized=False, fields=None, reanalysis=False, multilingual=False):
         if recording_finalized is not True:
             raise ValueError("Die Aufnahme muss vor der Dokumentation vollständig beendet sein.")
         if not isinstance(transcript, str) or not transcript.strip():
@@ -300,8 +304,15 @@ class CommanderClient:
             raise ValueError("Diese Qualitätsstufe ist auf dem Server nicht erlaubt.")
         payload = {"transcript": transcript, "recording_finalized": True,
                    "request_id": uuid.uuid4().hex}
+        if profiles and profiles[0]["id"].startswith("@"):
+            if quality == "auto":
+                quality = next((p["id"] for p in profiles if p.get("default")), profiles[0]["id"])
+            if reanalysis:
+                payload["reanalysis"] = True
         if quality != "auto":
             payload["quality"] = quality
+        if multilingual:
+            payload["prompt_profile"] = "multilingual"
         result = self.request("/v1/documentation/extract", payload)
         try:
             from kienzledoku_document import parse_documentation_json

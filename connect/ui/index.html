@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KienzleDoku Connect · Einstellungen</title>
+<link rel="icon" type="image/svg+xml" href="/connect.svg">
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/pairing.css">
+<script defer src="/pairing.js"></script><script defer src="/devices.js"></script><script defer src="/app.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+<div class="brand"><img src="/connect.svg" width="38" height="38" alt=""><span>KienzleDoku <b>Connect</b></span><small>2.2.0</small></div>
+<button id="close" class="quiet">Schließen</button>
+</div></header>
+<main class="wrap">
+<div class="intro"><h1>Einstellungen</h1><p id="file">Systemkonfiguration wird geladen …</p></div>
+<form id="settings" hidden>
+<section class="card">
+<div class="title"><h2>T2med · FHIR und CDN</h2><button type="button" class="test" id="check">Verbindung prüfen</button></div>
+<div class="fields">
+<label>FHIR-Adresse<input required id="target" type="url" autocomplete="off" spellcheck="false"></label>
+<label>CDN-Port<input id="port" type="number" min="1" max="65535" required></label>
+</div>
+<details id="advanced"><summary>Zertifikat und zusätzliche Aufrufadressen</summary>
+<label>Pfad zur CA-Datei<input id="ca" type="text" spellcheck="false" placeholder="Systemzertifikate verwenden"></label>
+<label>Zusätzlich erlaubte FHIR-Adressen im T2med-Aufruf<textarea id="aliases" rows="2" placeholder="Eine vollständige Adresse pro Zeile" spellcheck="false"></textarea></label>
+</details>
+</section>
+<section class="card trust">
+<div class="title"><h2>Gespeicherte Zertifikate</h2><span class="badge" id="pin-count"></span></div>
+<div id="pins"></div>
+</section>
+<div class="title modules"><h2>Module</h2><span id="count"></span></div>
+<section id="rows" class="card"></section>
+<p class="hint">Record 1.9.2 liest zusätzlich seine bisherige Konfiguration. T2med-Ziel und Zertifikatseinstellungen müssen übereinstimmen.</p>
+</form>
+</main>
+<dialog id="review" aria-labelledby="review-title">
+<div class="title"><h2 id="review-title">Verbindung prüfen</h2><button id="review-close" type="button" class="quiet" autofocus>Zurück</button></div>
+<p class="notice" id="review-notice"></p>
+<div id="reports"></div>
+<div id="pair"></div>
+<p id="review-status" role="alert"></p>
+</dialog>
+<footer><div class="wrap bar"><div role="status" id="message" aria-live="polite"></div><div class="actions"><button type="button" id="discard" disabled>Verwerfen</button><button type="submit" form="settings" class="primary" id="save" disabled>Speichern</button></div></div></footer>
+</body></html>

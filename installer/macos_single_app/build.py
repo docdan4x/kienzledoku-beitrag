@@ -1,16 +1,16 @@
-"""Build both Finder disk images with one byte-identical Universal 1.9 client.
+"""Build both Finder disk images with one byte-identical Universal 2.1.5 client.
 
 Build environment: macOS, CPython 3.12, dmgbuild 2.0.0 and Pillow.
-Input: the pinned public external-Python client DMG plus two Intel wheels.
+Input: verified Universal 1.9.2 vendor libraries and the approved component sources.
 """
 import argparse
+import base64
 import hashlib
 import os
 import plistlib
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 import dmgbuild
@@ -20,15 +20,12 @@ SOURCE = Path(__file__).resolve().parent
 ROOT = SOURCE.parents[1]
 sys.path.insert(0, str(ROOT))
 from installer.bench_bundle import include
-BASE_HASH = '88ed0b0e8ffea7dd2b6506fc720a1e7322dd8d98122930c71146a4b2a068c1a3'
-INTEL = {
-    'numpy-1.26.4-cp312-cp312-macosx_10_9_x86_64.whl': 'b3ce300f3644fb06443ee2222c2201dd3a89ea6040541412b8fa189341847218',
-    'cffi-2.1.1-cp312-cp312-macosx_10_15_x86_64.whl': 'c8c69575568085ba0b1b10c0249d779a214aea6f6522e949a0fc9fb0fcb449d0',
-}
-APP = 'KienzleDoku.app'
+BASE_HASH = '4f520e8f5684d067dc6db0ececc8fdb121d505c7f3ed50474798ede40a82c8bc'
+APP = 'KienzleDoku record.app'
 WIZARD = 'Commander installieren.app'
-CLIENT_DMG = 'KienzleDoku-1.9-macOS-Universal-nur-Client.dmg'
-SERVER_DMG = 'KienzleDoku-1.9-macOS-Apple-Silicon-mit-Serverkomponente.dmg'
+INSTALLER_VERSION = '2.1.5'
+CLIENT_DMG = f'KienzleDoku-{INSTALLER_VERSION}-macOS-Universal-nur-Client.dmg'
+SERVER_DMG = f'KienzleDoku-{INSTALLER_VERSION}-macOS-Apple-Silicon-mit-Serverkomponente.dmg'
 
 
 def run(*args):
@@ -43,14 +40,14 @@ def sha(path):
 def plist(binary, identifier, name):
     return dict(CFBundleExecutable=binary, CFBundleIdentifier=identifier,
                 CFBundleDisplayName=name, CFBundleName=name, CFBundlePackageType='APPL',
-                CFBundleShortVersionString='1.9', CFBundleVersion='1.9', CFBundleIconFile='app.icns',
+                CFBundleShortVersionString=INSTALLER_VERSION, CFBundleVersion=INSTALLER_VERSION, CFBundleIconFile='app.icns',
                 NSHighResolutionCapable=True, LSMinimumSystemVersion='11.0',
                 NSDesktopFolderUsageDescription='KienzleDoku schreibt das technische Einrichtungsprotokoll auf Ihren Schreibtisch.',
                 NSLocalNetworkUsageDescription='KienzleDoku verbindet sich mit dem Commander und T2med im Praxisnetz.')
 
 
-def assemble_client(base, directory, wheels):
-    src = base / 'Kienzledoku Client Installation Debug.app/Contents/Resources'
+def assemble_client(base, directory):
+    src = base/'KienzleDoku.app/Contents/Resources'
     contents = directory / APP / 'Contents'
     res = contents/'Resources'
     payload = res/'payload'
@@ -60,39 +57,26 @@ def assemble_client(base, directory, wheels):
         shutil.copy2(path, payload/path.name)
     shutil.copytree(ROOT/'assets', payload/'assets')
     include('darwin', contents/'Helpers').rename(contents/'Helpers/KienzleBench')
-    for name, target in [('kienzleconnect', contents/'Helpers'), ('libkienzledoku_product.dylib', contents/'Frameworks')]:
-        shutil.copy2(src/'payload'/name, target/name)
+    for name, target in [('libkienzledoku_product.dylib', contents/'Frameworks')]:
+        shutil.copy2(src.parent/'Frameworks'/name, target/name)
         (payload/name).symlink_to(os.path.relpath(target/name, payload))
     archs = ['-arch','arm64','-arch','x86_64','-mmacosx-version-min=11.0','-fobjc-arc']
     window = contents/'Helpers/kienzledoku_window'
     window_info = directory/'record-window.plist'
     window_info.write_bytes(plistlib.dumps(dict(CFBundleIdentifier='de.kienzledoku.record.window',
-        CFBundleName='KienzleDoku Record', CFBundleExecutable=window.name, CFBundleVersion='1.9')))
+        CFBundleName='KienzleDoku Record', CFBundleExecutable=window.name, CFBundleVersion=INSTALLER_VERSION)))
     run('clang', *archs, '-framework', 'Cocoa', '-framework', 'WebKit',
         '-Xlinker','-sectcreate','-Xlinker','__TEXT','-Xlinker','__info_plist','-Xlinker',window_info,
         ROOT/'native/KienzledokuWindow.m', '-o', window)
     run('codesign','--force','--sign','-','--identifier','de.kienzledoku.record.window',window)
     (payload/window.name).symlink_to(os.path.relpath(window,payload))
-    wheelhouse = directory/'wheels'
-    shutil.copytree(src/'wheelhouse',wheelhouse)
-    for name, expected in INTEL.items():
-        if sha(wheels/name) != expected:
-            raise ValueError('Unerwarteter Intel-Wheel: '+name)
-        shutil.copy2(wheels/name,wheelhouse/name)
-    for arch in ('arm64','x86_64'):
-        vendor = res/'vendor'/arch
-        run(sys.executable,'-I','-m','pip','--isolated','--disable-pip-version-check','install',
-            '--no-cache-dir','--no-index','--only-binary=:all:','--no-compile',
-            '--platform','macosx_11_0_'+arch,'--python-version','3.12','--abi','cp312',
-            '--implementation','cp','--find-links',wheelhouse,'--target',vendor,'-r',ROOT/'requirements-asr-client.txt')
-        if (vendor/'bin').is_dir():
-            shutil.rmtree(vendor/'bin')
+    shutil.copytree(src/'vendor',res/'vendor',symlinks=True)
     shutil.copy2(SOURCE/'client.py',res/'client.py')
     shutil.copy2(src/'app.icns',res/'app.icns')
-    info = plist('KienzleDoku','de.kienzledoku.client.unified','KienzleDoku')
+    info = plist('KienzleDoku','de.kienzledoku.client.unified','KienzleDoku record')
     info.update(NSMicrophoneUsageDescription='Record benötigt das Mikrofon für den Audiotest und die Gesprächsaufzeichnung.',
                 CFBundleURLTypes=[dict(CFBundleURLName='KienzleDoku T2med',CFBundleTypeRole='Viewer',
-                                       CFBundleURLSchemes=['kienzledoku-record','kienzledoku'])])
+                                       CFBundleURLSchemes=['kienzledoku-record'])])
     (contents/'Info.plist').write_bytes(plistlib.dumps(info))
     run('clang', *archs, '-Wall','-Werror','-framework','Cocoa',SOURCE/'Client.m','-o',contents/'MacOS/KienzleDoku')
     sign(contents.parent)
@@ -110,6 +94,8 @@ def assemble_commander(directory):
     payload.mkdir(parents=True)
     (contents/'MacOS').mkdir()
     (res/'commander-installer').touch()
+    include('darwin',payload).rename(payload/'KienzleBench')
+    shutil.copyfile(ROOT/'docs/universal.md',payload/'universal.md')
     client_resources = directory/APP/'Contents/Resources'
     shutil.copy2(client_resources/'app.icns',res/'app.icns')
     shutil.copy2(client_resources/'payload/release.json',payload/'release.json')
@@ -127,84 +113,213 @@ def assemble_commander(directory):
     sign(contents.parent)
 
 
-def finder_background(work, server):
-    image = Image.new('RGB',(760,520),'#f5f7fa')
-    draw = ImageDraw.Draw(image)
-    fonts = Path('/System/Library/Fonts/Supplemental')
-    def line(x,y,words,size=16,bold=False,color='#24394d'):
-        font = ImageFont.truetype(str(fonts/('Arial Bold.ttf' if bold else 'Arial.ttf')),size)
+def app_folders(pkg, name):
+    c = pkg/name/'Contents'
+    (c/'MacOS').mkdir(parents=True)
+    (c/'Resources').mkdir()
+    return c, c/'Resources'
+
+def module_plist(c, binary, identifier, name, version):
+    info=plist(binary,identifier,name)
+    info.update(CFBundleShortVersionString=version,CFBundleVersion=version,LSMinimumSystemVersion='12.0')
+    (c/'Info.plist').write_bytes(plistlib.dumps(info))
+
+# Already signed component packages. Same version numbers may have different bytes.
+PREBUILT = {
+    'sms': '62eb0f92b5137f0a09d68253a45f82aa61aaacd9893e755879f95a7d1ee30a21',
+    'befundwand': 'ab4dc2ab35636b14f0bc69fd6ee93f6b273c50e1e00d2799f1679a5f00a26878',
+    'diktat': '1107d9b4d833ebcbcb08120fdc5bcea0e1dd470da110ac616d09d49323cd5c62',
+    'ocr': 'ce5909e20d014044c9c8370e4b60787c412494be181494b1f438ec3290690156',
+}
+
+
+# PHP code is shared by all Mac users. Never alter any runtime or credential file.
+SMS_CODE = ('telepraxis-sms-queue.php', 'telepraxis-sms-worker.php')
+
+
+def import_packages(project, work, previous):
+    sources = {
+        'sms':project/'dist/kienzledoku-sms-2.1.2/macos',
+        'befundwand':project/'_kienzledoku-browse/befundwand-1.6.4-macos-universal',
+        'diktat':previous, 'ocr':previous,
+    }
+    target=work/'imported'
+    target.mkdir(exist_ok=True)
+    for id,expected in PREBUILT.items():
+        name=NAMES[id]
+        source=sources[id]/(name+'.zip')
+        if sha(source)!=expected:
+            raise ValueError('Abweichendes Modularchiv '+name)
+        archive=target/source.name
+        shutil.copyfile(source,archive)
+        if sha(archive)!=expected: raise ValueError(name)
+        run('ditto','-x','-k',archive,work/'pkgs')
+        app=work/'pkgs'/name
+        run('codesign','--verify','--strict','--deep',app)
+        info=plistlib.loads((app/'Contents/Info.plist').read_bytes())
+        if id == 'sms':
+            for file in SMS_CODE:
+                script=app/'Contents/Resources/vendor'/file
+                if script.is_symlink() or not script.is_file() or not script.resolve().is_relative_to(app.resolve()):
+                    raise ValueError('SMS-Code nicht eindeutig erkannt.')
+                script.chmod(0o644)
+            run('codesign','--verify','--strict','--deep',app)
+        if id in ('sms','befundwand'):
+            supplied=sources[id]/('catalog.json' if id=='sms' else 'befundwand.json')
+            import json
+            meta=json.loads(supplied.read_text())[id]
+            if (meta['sha256'],meta['name'],meta['version'],meta['identifier'],meta['executable'])!=(
+                expected,name,info['CFBundleShortVersionString'],info['CFBundleIdentifier'],info['CFBundleExecutable']):
+                raise ValueError('Abweichender Katalogeintrag '+name)
+
+
+def modules(project,work):
+    previous=project/'dist/macos-2.0/KienzleDoku-2.0-macOS-Universal-nur-Client.dmg'
+    if sha(previous)!='5714c34427b6dd199b8edead695faddb77fea5590acfa2f9f43741dcdcbe2aac':
+        raise ValueError('Geprüfte 2.0-Beilage für OCR und Diktat fehlt.')
+    mount=work/'previous'
+    mount.mkdir()
+    run('hdiutil','attach','-nobrowse','-readonly','-mountpoint',mount,previous)
+    try:
+        import_packages(project,work,mount/'KienzleDoku Module.app/Contents/Resources')
+    finally:
+        run('hdiutil','detach',mount)
+    assemble_client(work/'runtime',work/'pkgs')
+    assemble_commander(work/'pkgs')
+
+
+MANAGER='KienzleDoku Installer.app'
+NAMES={'record':APP,'connect':'KienzleDoku Connect.app','sms':'KienzleDoku SMS.app',
+       'befundwand':'KienzleDoku Befundwand.app','diktat':'KienzleDoku Diktat.app','ocr':'KienzleDoku OCR.app'}
+
+def archives(work):
+    import json
+    catalog={}
+    out=work/'archives'
+    out.mkdir(exist_ok=True)
+    for id,name in NAMES.items():
+        app=work/'pkgs'/name
+        run('codesign','--verify','--strict','--deep',app)
+        info=plistlib.loads((app/'Contents/Info.plist').read_bytes())
+        archive=out/(name+'.zip')
+        if id in PREBUILT and id != 'sms':
+            shutil.copyfile(work/'imported'/archive.name,archive)
+            if sha(archive)!=PREBUILT[id]: raise ValueError(name)
+        else:
+            run('ditto','-c','-k','--norsrc','--noextattr','--keepParent',app,archive)
+        catalog[id]=dict(name=name,identifier=info['CFBundleIdentifier'],version=info['CFBundleShortVersionString'],
+                         executable=info['CFBundleExecutable'],sha256=sha(archive),
+                         binary=sha(app/'Contents/MacOS'/info['CFBundleExecutable']),
+                         resources=sha(app/'Contents/_CodeSignature/CodeResources'))
+    (out/'catalog.json').write_text(json.dumps(catalog,indent=2,sort_keys=True)+'\n')
+
+def assemble_manager(work,folder,server):
+    c,res=app_folders(folder,MANAGER)
+    helpers=c/'Helpers'
+    helpers.mkdir()
+    shutil.copy2(work/'manager',c/'MacOS/modules')
+    shutil.copy2(work/'pkgs'/NAMES['connect']/'Contents/MacOS/kienzleconnect',helpers/'kienzleconnect')
+    run('codesign','--force','--sign','-','--identifier','de.kienzledoku.modules.connect',helpers/'kienzleconnect')
+    shutil.copyfile(ROOT/'assets/kienzledoku-record.icns',res/'app.icns')
+    shutil.copyfile(SOURCE/'Installation.txt',res/'Installation.txt')
+    # Share the original wizard's styles in the self-contained WebKit page.
+    styles=(ROOT/'installer/ui.html').read_text().split('<style>',1)[1].split('</style>',1)[0]
+    logo=base64.b64encode((ROOT/'assets/kienzledoku-record.png').read_bytes()).decode()
+    page=(SOURCE/'suite.html').read_text().replace('/* WIZARD_STYLE */',styles).replace('LOGO_DATA',logo)
+    (res/'suite.html').write_text(page)
+    for f in (work/'archives').iterdir():shutil.copyfile(f,res/f.name)
+    include('darwin',res).rename(res/'KienzleBench 1.4.command')
+    if server:shutil.copytree(work/'pkgs'/WIZARD,helpers/WIZARD,symlinks=True)
+    module_plist(c,'modules','de.kienzledoku.installer.suite','KienzleDoku Installer',INSTALLER_VERSION)
+    sign(c.parent)
+    run(c/'MacOS/modules','--self-test')
+    return c.parent
+
+def finder_background(work,server):
+    image=Image.new('RGB',(760,454),'#f5f8fa')
+    draw=ImageDraw.Draw(image)
+    def line(x,y,words,size=16,bold=False,color='#213e50'):
+        fonts=Path('/System/Library/Fonts/Supplemental')
+        font=ImageFont.truetype(str(fonts/('Arial Bold.ttf' if bold else 'Arial.ttf')),size)
         draw.text((x,y),words,font=font,fill=color)
-    line(32,23,'Client und Server' if server else 'Nur Client',32,True)
-    line(33,74,'Ziehen Sie KienzleDoku.app in den Ordner Programme.',21,True)
-    line(33,108,'Öffnen Sie die kopierte App aus Programme. Sie verwendet Ihre gespeicherten Einstellungen.')
-    if server:
-        line(33,143,'Öffnen Sie „Commander installieren“, um diesen Mac als Server einzurichten.')
-        line(33,169,'Im Installer können Sie auch die T2med-Verbindung für diesen Arbeitsplatz konfigurieren.')
-    else:
-        line(33,143,'Beim ersten Start richten Sie die Verbindung zu T2med und Ihrem Commander ein.')
-    draw.line((151,249,258,249), fill='#39739a', width=3)
-    draw.polygon([(258,243),(270,249),(258,255)],fill='#39739a')
-    draw.line((32,420,728,420),fill='#cbd6de')
-    line(33,434,'Python 3.12 separat installieren',17,True)
-    line(33,463,'Die Installationsanleitung erklärt die Einrichtung mit dem grafischen Python.org-Installer.',15)
-    file=work/('server.png' if server else 'client.png')
+    line(32,24,f'KienzleDoku {INSTALLER_VERSION}',31,True,'#026653')
+    line(32,70,'Arbeitsplatz und Commander  ·  Apple Silicon' if server else 'Nur Arbeitsplatz  ·  Apple Silicon und Intel',19,True)
+    line(32,117,'Öffnen Sie „KienzleDoku Installer“ mit einem Doppelklick.',20,True)
+    line(32,148,'Der Assistent installiert die ausgewählten Apps direkt in „Programme“.')
+    draw.line((32,342,726,342),fill='#cddade')
+    line(32,362,'Record, Diktat, SMS und lokale Befundwand benötigen Python 3.12.',16,True)
+    line(32,392,'Im Installer können Sie auch den lokalen Commander einrichten.' if server else 'Für lokale KI auf Apple Silicon gibt es das Paket mit Serverkomponente.')
+    file=work/'finder.png'
     image.save(file)
     return file
 
-
-def build_image(work,server):
+def image(work,folder,server,output):
     name=SERVER_DMG if server else CLIENT_DMG
-    volume='KienzleDoku · Client und Server' if server else 'KienzleDoku · Nur Client'
-    bench = include('darwin',work/'bench')
-    files=[str(bench), str(work/APP), (str(SOURCE/'Installation.txt'),'Installationsanleitung.txt')]
-    positions={bench.name:(506,355), APP:(98,246),'Programme':(332,246),'Installationsanleitung.txt':(666,246)}
-    if server:
-        files.append(str(work/WIZARD))
-        positions[WIZARD]=(502,246)
-    dmgbuild.build_dmg(str(work/name),volume,settings=dict(
-        format='UDZO', filesystem='HFS+', files=files, symlinks={'Programme':'/Applications'},
-        icon_locations=positions, icon_size=64, text_size=12, window_rect=((120,100),(760,520)),
-        show_toolbar=False, show_status_bar=False, show_tab_view=False, show_pathbar=False,
-        background=str(finder_background(work,server)), default_view='icon-view'))
-    run('hdiutil','verify',work/name)
-    mount = work/'verify-image'
-    mount.mkdir(exist_ok=True)
-    run('hdiutil','attach','-readonly','-nobrowse','-mountpoint',mount,work/name)
+    dest=output/name
+    if dest.exists() or (output/(name+'.sha256')).exists():raise FileExistsError(name)
+    volume=f'KienzleDoku {INSTALLER_VERSION} ' + ('Server' if server else 'Client')
+    path=folder/name
+    dmgbuild.build_dmg(str(path),volume,settings=dict(format='UDZO',filesystem='HFS+',
+        files=[str(folder/MANAGER),(str(SOURCE/'Installation.txt'),'Anleitung.txt')],
+        icon_locations={MANAGER:(213,235),'Anleitung.txt':(537,235)},
+        icon_size=68,text_size=12,window_rect=((120,100),(760,454)),show_toolbar=False,show_status_bar=False,
+        show_tab_view=False,show_pathbar=False,background=str(finder_background(folder,server)),default_view='icon-view'))
+    run('hdiutil','verify',path)
+    mount=folder/'verify'
+    mount.mkdir()
+    run('hdiutil','attach','-nobrowse','-readonly','-mountpoint',mount,path)
     try:
-        for bundle in ([APP,WIZARD] if server else [APP]):
-            run('codesign','--verify','--deep','--strict', mount/bundle)
+        run('codesign','--verify','--deep','--strict',mount/MANAGER)
+        run(mount/MANAGER/'Contents/MacOS/modules','--self-test')
+        for f in (work/'archives').iterdir():
+            if sha(f)!=sha(mount/MANAGER/'Contents/Resources'/f.name):raise ValueError(f.name)
+        assert (mount/MANAGER/'Contents/Helpers'/WIZARD).exists()==server
     finally:
         run('hdiutil','detach',mount)
+    output.mkdir(exist_ok=True,parents=True)
+    shutil.copyfile(path,dest)
+    if sha(dest)!=sha(path):raise RuntimeError('Kopie prüfen')
+    (output/(name+'.sha256')).write_text(f'{sha(dest)}  {name}\n')
 
 
-def build(image,wheels,output,server_only=False):
-    if sys.platform!='darwin' or sys.version_info[:2]!=(3,12) or sha(image)!=BASE_HASH:
-        raise ValueError('Build benötigt macOS, CPython 3.12 und das verifizierte Basis-Image.')
-    output.mkdir(parents=True, exist_ok=True)
-    names=(SERVER_DMG,) if server_only else (CLIENT_DMG, SERVER_DMG)
-    if any((output/name).exists() for name in names):
-        raise FileExistsError('Für einen neuen Build ein freies Ausgabeverzeichnis wählen.')
-    with tempfile.TemporaryDirectory(prefix='kienzledoku-mac-images-',dir='/private/tmp') as temp:
-        work=Path(temp)
-        mount=work/'base'
-        mount.mkdir()
-        run('hdiutil','attach','-readonly','-nobrowse','-mountpoint',mount,image)
-        try:
-            assemble_client(mount,work,wheels)
-        finally:
-            run('hdiutil','detach',mount)
-        assemble_commander(work)
-        for server in ((True,) if server_only else (False, True)):
-            build_image(work,server)
-        for name in names:
-            shutil.copy2(work/name,output/name)
-            (output/(name+'.sha256')).write_text(f'{sha(work/name)}  {name}\n')
+def compile_manager(work):
+    parts=[]
+    for arch in ['arm64','x86_64']:
+        part=work/('manager-'+arch)
+        run('swiftc','-module-cache-path',work/'swift-cache','-O','-target',arch+'-apple-macos12.0',
+            *sorted(SOURCE.glob('*.swift')),'-o',part)
+        parts.append(part)
+    run('lipo','-create',*parts,'-output',work/'manager')
 
+def build_all(project,base,work,key,output):
+    if sys.platform!='darwin' or sys.version_info[:2]!=(3,12) or sha(base)!=BASE_HASH:
+        raise ValueError('Verifizierte Universal-Client-DMG 1.9.2 und CPython 3.12 auf macOS erforderlich.')
+    if any((output/f).exists() for f in (CLIENT_DMG,SERVER_DMG)):
+        raise FileExistsError('Freies Ausgabeverzeichnis wählen.')
+    if any((work/n).exists() for n in ('runtime','pkgs','client','complete','archives','src')):
+        raise FileExistsError('Für den Bau ein neues Arbeitsverzeichnis verwenden.')
+    work.mkdir(parents=True,exist_ok=True)
+    mount=work/'base'
+    mount.mkdir()
+    run('hdiutil','attach','-nobrowse','-readonly','-mountpoint',mount,base)
+    try:
+        run('codesign','--verify','--deep','--strict',mount/'KienzleDoku.app')
+        run('ditto','--norsrc','--noextattr',mount/'KienzleDoku.app',work/'runtime/KienzleDoku.app')
+    finally:
+        run('hdiutil','detach',mount)
+    run(sys.executable,'-B',ROOT/'installer/build_connect_app.py',work/'pkgs','--product-key-file',key)
+    modules(project,work)
+    compile_manager(work)
+    archives(work)
+    for server in [False,True]:
+        folder=work/('complete' if server else 'client')
+        folder.mkdir()
+        assemble_manager(work,folder,server)
+        image(work,folder,server,output)
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
-    for field in ('image','wheels','output'):
-        parser.add_argument(field,type=Path)
-    parser.add_argument('--server-only', action='store_true', help='Nur das DMG mit Commander erstellen.')
+    for name in ('project','base','work','key','output'):
+        parser.add_argument('--'+name,required=True,type=Path)
     args=parser.parse_args()
-    build(args.image.resolve(),args.wheels.resolve(),args.output.resolve(),args.server_only)
+    build_all(**{k:v.resolve() for k,v in vars(args).items()})

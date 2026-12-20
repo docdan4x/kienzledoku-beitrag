@@ -12,6 +12,8 @@ class ConnectProxy:
     def __init__(self, connection, binary=None):
         self.process = None
         self.token = ''
+        if binary is None and sys.platform == 'darwin' and os.environ.get('KIENZLEDOKU_UNIFIED_CLIENT') == '1':
+            binary = '/Applications/KienzleDoku Connect.app/Contents/MacOS/kienzleconnect'
         binary = Path(binary or Path(__file__).with_name('kienzleconnect.exe' if sys.platform == 'win32' else 'kienzleconnect'))
         if not binary.is_file():
             raise RuntimeError('Connect fehlt. Bitte Connect installieren oder vor einem neuen Vorgang ausdrücklich Direktbetrieb wählen.')

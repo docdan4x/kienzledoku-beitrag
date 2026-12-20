@@ -14,6 +14,17 @@ def main():
     payload = resources / 'payload'
     os.environ['KIENZLEDOKU_UNIFIED_CLIENT'] = '1'
     sys.path[:0] = [str(payload), str(resources / 'vendor' / platform.machine())]
+    if sys.argv[1:] in (['--suite-check'], ['--suite-config']):
+        import json
+        import kienzledoku_config as config
+        data = json.load(sys.stdin)
+        cfg = config.load()
+        cfg['connection'].update(mode='connect', target=data['target'], ca_file=data['ca_file'], allow_insecure_tls=False)
+        cfg['commander']['url'] = data['commander']
+        config.validate(cfg)
+        if sys.argv[1] == '--suite-config' and (not config.config_path().exists() or cfg != config.load()):
+            config.save(cfg)
+        return
     runpy.run_path(str(payload / 'kienzledoku.py'), run_name='__main__')
 
 

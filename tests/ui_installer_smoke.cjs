@@ -11,6 +11,8 @@ const bootstrapPath = path.join(__dirname, 'fixtures', 'installer_bootstrap.json
 const artifactDirectory = '/private/tmp/kienzledoku-installer-ui-140';
 const bootstrap = JSON.parse(fs.readFileSync(bootstrapPath, 'utf8'));
 bootstrap.defaults.hf_token = 'hf_synthetic_installer_prefill';
+bootstrap.default_multilingual_prompt = 'Gespräch auf Deutsch dokumentieren.';
+bootstrap.defaults.multilingual_prompt = bootstrap.default_multilingual_prompt;
 let phase = 'HTTP fixture startup';
 const connectURL = 'kienzledoku://record?kontextId=${kontextId}&fhirBasisUrl=${fhirBasisUrl}&oAuthToken=${oAuthToken}';
 const directURL = connectURL.replace('kienzledoku:', 'kienzledoku-record:');
@@ -192,8 +194,12 @@ async function mainScenario(browser, origin, fixture) {
     await ekg.check();
     const before = await page.locator('#field-list input[type="checkbox"]:checked').evaluateAll(elements => elements.map(element => element.value));
     await page.locator('#prompt').fill('Ein absichtlich veränderter Testprompt.');
+    await page.locator('#multilingual_prompt').fill('Eigene zweite Vorlage');
     await page.getByRole('button', { name: 'Standardprompt wiederherstellen' }).click();
     assert.equal(await page.locator('#prompt').inputValue(), bootstrap.default_prompt);
+    assert.equal(await page.locator('#multilingual_prompt').inputValue(), 'Eigene zweite Vorlage');
+    await page.locator('#reset-multi').click();
+    assert.equal(await page.locator('#multilingual_prompt').inputValue(), bootstrap.default_multilingual_prompt);
     const after = await page.locator('#field-list input[type="checkbox"]:checked').evaluateAll(elements => elements.map(element => element.value));
     assert.deepEqual(after, before);
     await page.screenshot({ path: path.join(artifactDirectory, '04-dokumentation.png'), fullPage: true });

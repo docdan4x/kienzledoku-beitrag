@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>KienzleDoku installieren</title><style>
+/* WIZARD_STYLE */
+[hidden]{display:none!important}
+main{padding:27px clamp(22px,3.8vw,52px) 32px}
+.shell{grid-template-columns:212px minmax(0,1fr)}
+aside{padding:25px 16px}
+.item{display:grid;grid-template-columns:minmax(0,1fr) 212px;align-items:center;gap:12px;padding:9px 16px}
+.item+.item,#legacyHint+.item{border-top:1px solid #e4e9ef}
+.item small{display:block;color:var(--muted);font-size:12px}
+.item select{font-size:14px;padding:7px 10px}
+.item .remove{color:var(--danger)}
+#legacyHint{font-size:13px;margin:0 16px 10px;color:var(--blue-dark)}
+#rows{padding:0}
+#reply,#error,li{white-space:pre-wrap;overflow-wrap:anywhere}
+#status{margin-right:auto;font-size:13px;color:var(--muted)}
+#server{margin:0 0 16px;padding:13px 16px;background:var(--blue-soft);display:flex;align-items:center;gap:10px}
+#server div{flex:1}
+#server button,.small{min-height:33px;padding:6px 12px;font-size:13px}
+.lead{margin-bottom:16px;font-size:15px}
+.panel h2{margin-top:0}
+.buttons{display:flex;gap:8px;flex-wrap:wrap}
+#review ol{list-style:none;padding:0}
+@media(max-width:890px){.shell{grid-template-columns:185px minmax(0,1fr)}aside{padding:20px 10px}.item{grid-template-columns:minmax(0,1fr) 180px}main{padding:24px}}
+.app{min-height:0;grid-template-rows:66px minmax(0,1fr) 68px}
+aside{overflow:auto}
+main{padding-top:20px}
+h1{font-size:25px;margin-bottom:6px}
+#overview{color:var(--muted);font-size:13px;margin:0 0 16px}
+#quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0 0 13px}
+#quick button{min-height:43px;line-height:1.2;font-size:14px;padding:8px 10px}
+#shortcuts{margin-top:24px;padding-top:16px;border-top:1px solid var(--line);display:grid;gap:8px}
+#shortcuts button{font-size:13px;white-space:normal;min-height:34px;padding:6px 8px}
+#shortcuts small{font-size:12px;color:var(--muted);line-height:1.45}
+.checkRow{padding:9px 0;font-size:14px;display:grid;grid-template-columns:20px minmax(0,1fr);gap:5px}
+.checkRow+.checkRow{border-top:1px solid var(--line)}
+.checkRow span{color:var(--success);font-weight:bold}
+.checkRow.warn span,.warn{color:#995009}
+.checkRow small,.cert small{display:block;color:var(--muted);overflow-wrap:anywhere;font-size:13px}
+#rows .update{color:#955003}
+#rows .active{color:var(--success)}
+.cert{margin-bottom:10px}
+.cert code{display:block;user-select:text;word-break:break-all;line-height:1.5;font-size:13px}
+#review .buttons,#advanced,.hintLine{margin:12px 0}
+#checks,#diagnostics{margin-bottom:12px}
+#checks:empty,#diagnostics:empty{display:none}
+#profiles{margin:10px 0}
+#resume{margin-bottom:10px}
+#status{max-width:49%;line-height:1.25}
+#applyHost{display:flex;align-items:end;gap:9px}
+#applyHost label{flex:1}
+#presets{display:flex;gap:7px;align-items:center;margin-bottom:12px}
+#presets select{flex:1}
+#presets label{font-size:13px;color:var(--muted)}
+#t2,#tablet{margin-top:12px}
+#reply{line-height:1.65}
+@media(max-height:670px){.app{grid-template-rows:58px minmax(0,1fr) 58px}aside{padding-top:10px}#shortcuts{margin-top:12px}}
+</style></head>
+<body><div class="app">
+<header><img class="brand-logo" src="data:image/png;base64,LOGO_DATA" alt="">
+<div class="brand"><strong>KienzleDoku</strong><span>Einrichtung für diesen Mac</span></div>
+<div class="version">Version <span id="installerVersion"></span></div>
+<button class="button small" onclick="openTool('help')">Anleitung</button>
+<button class="button small" onclick="send('state')">Neu laden</button></header>
+<div class="shell"><aside aria-label="Installationsschritte"><ol class="steps">
+<li class="step-indicator current"><span class="step-number">1</span>Komponenten</li>
+<li class="step-indicator"><span class="step-number">2</span>Verbindungen</li>
+<li class="step-indicator" id="tlsStep"><span class="step-number">3</span>Zertifikate</li>
+<li class="step-indicator"><span class="step-number">4</span>Prüfung</li>
+<li class="step-indicator"><span class="step-number">5</span>Abschluss</li>
+</ol>
+<div id="shortcuts">
+<button class="button" onclick="send('import')">Profil importieren</button>
+<button class="button" onclick="send('export',values())">Profil exportieren</button>
+<small>Übernimmt Module und Adressen. Keine Zugänge, Pins, Geräte oder Löschaufträge.</small>
+<button class="button" onclick="openTool('bench')">KienzleBench 1.4</button>
+</div></aside>
+<main id="main">
+<div class="notice error" id="error" role="alert" hidden></div>
+<section id="form" hidden>
+<h1>Was möchten Sie einrichten?</h1>
+<p id="overview"></p>
+<div id="resume" class="notice" hidden>Eine frühere Auswahl ist gespeichert. <button class="button small" onclick="useProfile(info.resume)">Einrichtung fortsetzen</button> <button class="button small" onclick="send('discard')">Verwerfen</button></div>
+<div id="quick">
+<button class="button" onclick="updateAll()">Alle installierten Komponenten aktualisieren</button>
+<button class="button" onclick="send('diagnose',values())">System prüfen und reparieren</button>
+</div>
+<div id="diagnostics" class="panel" hidden><h2>Systemprüfung</h2><div id="diagnosis"></div>
+<button class="button small" onclick="updateAll(true)">Reparatur vorbereiten</button></div>
+<div id="presets"><label for="preset">Vorauswahl</label><select id="preset" onchange="choosePreset(this.value)">
+<option value="custom">Individuelle Auswahl</option><option value="desk">Arbeitsplatz mit Record</option>
+<option value="practice">Arbeitsplatz mit Praxisdiensten</option>
+<option class="ai" value="server">KI-Server</option><option class="ai" value="combined">Arbeitsplatz und KI-Server</option>
+</select></div>
+<p class="hint hintLine" id="intent">Wählen Sie die Module aus. Der Installer legt die Apps direkt in „Programme“ ab.</p>
+<div class="panel" id="server" hidden><div><strong>Commander · Lokale KI</strong><small class="hint" id="aiState">Modelle und Prompts auf diesem Mac verwalten</small></div>
+<button class="button" onclick="openTool('commander')">Einrichten oder entfernen …</button></div>
+<div id="rows" class="panel"></div>
+<label class="check-line notice" id="priorManager" hidden><input type="checkbox" id="retireManager"> Alte „KienzleDoku Module.app“ aus Version 2.0 entfernen</label>
+<p class="hint">„Deaktivieren“ behält die Einstellungen. „Entfernen“ nimmt die App und ihre Zuordnung von diesem Arbeitsplatz. Die Daten und der Dienst auf dem Server bleiben erhalten.</p>
+
+</section>
+<section id="connections" hidden>
+<h1>Verbindungen festlegen</h1>
+<p class="lead" id="about"></p>
+<div class="panel" id="checks"></div>
+<div id="network" hidden><label class="field"><span>Dieser Mac · Adresse und Netzwerk</span><select id="interfaces"></select></label>
+<small class="hint">Zur Orientierung im Praxisnetz. Auf diesem Mac bleibt die Netzwerkkonfiguration unverändert.</small></div>
+<div id="t2" class="panel">
+<h2>T2med über KienzleDoku Connect</h2>
+<label class="field"><span>T2med-Server · IP-Adresse, Hostname oder vollständige FHIR-Adresse</span><input type="text" id="target" placeholder="https://t2med.praxis:16567/aps/fhir/api/r4"></label>
+<details id="advanced"><summary>Erweitert · CDN-Port und Zertifizierungsstelle</summary><label class="field"><span>CDN-Port</span><input id="cdn" type="text" inputmode="numeric"></label>
+<label class="field"><span>Absoluter Pfad zur CA-Datei</span><input id="ca" type="text"></label></details>
+</div>
+<div id="shared" hidden><div id="applyHost"><label class="field"><span>Gemeinsamer Praxisserver für Fachmodule</span><input id="host" placeholder="IP oder Hostname"></label><button class="button small" onclick="setHost()">Leere Adressen füllen</button></div><small class="hint">Sie können die Ports unten ändern. Für den Praxisserver eine feste oder im Router reservierte IP-Adresse verwenden.</small></div>
+<div id="addresses" class="panel"></div>
+<p class="notice" id="payment" hidden>SumUp läuft auf dem Praxisserver. Simulation und Livebetrieb legen Sie dort fest. Um die Einrichtung zu verschieben, wählen Sie „Beibehalten“. Hier wird keine Zahlung ausgelöst.</p>
+<div class="panel" id="tablet" hidden><h2>Datenpflege mit Connect 2.2.0</h2>
+<p>Zuerst den Datenpflege-Server unter Linux auf 1.1.0 aktualisieren. Die IP-Beschränkung für die iPad-Verwaltung ist optional. Bei einer Neueinrichtung mit Linux-Installer 2.1.5 ist sie ausgeschaltet. Beim Update bleibt die bisherige Auswahl voreingestellt.</p>
+<p><strong>Ohne Beschränkung</strong> kann jeder Rechner mit Zugriff auf den Dienst ohne Verwaltungs-PIN iPads für die gesamte Praxis hinzufügen oder löschen.</p>
+<p>In Connect unter „Datenpflege“ verwalten Sie die gemeinsamen iPads und wählen das Standardgerät für diesen Mac.</p>
+<details id="dpAdvanced"><summary>Optionales CA-Zertifikat</summary>
+<label class="field"><span>Absoluter Pfad zur CA-Datei für Datenpflege</span><input id="datenpflegeCA" type="text" placeholder="Systemzertifikate verwenden"></label>
+<p class="hint">Alternativ in Connect den SHA-256-Fingerabdruck unabhängig vergleichen und das Zertifikat ausdrücklich freigeben.</p></details></div>
+<label class="check-line notice" id="writeRow" hidden><input type="checkbox" id="firstWrite" checked> Lokale OCR bei Erstinstallation zum Schreiben einrichten. Jedes Dokument einzeln bestätigen.</label>
+</section>
+<section id="tls" hidden><h1>T2med-Zertifikate prüfen</h1>
+<p class="lead">Vergleichen Sie die SHA-256-Fingerabdrücke mit den Angaben Ihres Praxisservers, bevor Sie ein Zertifikat freigeben.</p>
+<div id="certs"></div><div class="buttons"><button class="button small" id="together" hidden onclick="both()">Beide Zertifikate auswählen</button>
+<button class="button small" onclick="send('certificates',values())">Erneut prüfen</button></div>
+<p class="hint hintLine">Ohne neue Freigabe bleiben vorhandene Bindungen und die reguläre Zertifikatsprüfung aktiv. Ungeprüfte Verbindungen bleiben gegebenenfalls gesperrt.</p>
+</section>
+<section id="review" hidden><h1>Geplante Änderungen</h1>
+<p class="lead">Prüfen Sie die Auswahl. Erst mit Ihrer Bestätigung beginnt die Installation.</p><div class="buttons"><button class="button small" onclick="step(1)">Module ändern</button><button class="button small" onclick="step(2)">Verbindungen ändern</button></div><ol class="summary-list" id="lines"></ol></section>
+<section id="finish" hidden>
+<div class="success-mark">✓</div><h1>Installation abgeschlossen</h1>
+<div id="reply" class="notice success"></div>
+<p id="verify">Prüfen Sie offene Verbindungen in Connect. Testen Sie Record mit dem Testpatienten.</p>
+<div class="buttons" id="tools"></div>
+</section></main></div>
+<footer><div id="status" role="status">Installationsstand wird gelesen …</div>
+<button class="button" id="back" hidden onclick="step(page===4?2:page-1)">Zurück</button><button class="button" id="more" hidden onclick="send('state')">Weitere Änderungen</button><button class="button primary" id="go" disabled onclick="next()">Weiter</button></footer>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const defs={connect:['KienzleDoku Connect','2.2.0'],record:['Record','2.1.5',8185],ocr:['OCR','4.1.1',8443],befundwand:['Befundwand','1.6.4',8445],sms:['SMS','2.1.2'],sumup:['SumUp','1.5.2',8446],datenpflege:['Datenpflege','1.1.0',8444],diktat:['Diktat','1.0.1']};
+let info,page=0,withCommander=false;
+function send(action,input={},id=''){
+ document.querySelectorAll('button,input,textarea,select').forEach(e=>e.disabled=true);
+ $('status').textContent=action==='apply'?'Signaturen und Pakete werden geprüft. Änderungen laufen …':'Bitte warten …';
+ window.webkit.messageHandlers.suite.postMessage({action,input,id});
+}
+function openTool(id){send('open',{},id)}
+function showMode(id){
+ const m=$(id).value,v=$('url_'+id);
+ if(id==='record'){
+  const hint=$('legacyHint');
+  hint.hidden=!info.installed.legacy;
+  if(m==='local') hint.textContent='Sobald die neue Record-App geprüft ist, sichert der Installer die alte KienzleDoku.app im Papierkorb.';
+  else if(m==='remove') hint.textContent='Auch die alte KienzleDoku.app wird entfernt. Ihre Einstellungen bleiben erhalten.';
+  else hint.textContent='Die alte KienzleDoku.app bleibt erhalten. Wählen Sie „Lokal aktualisieren“, um sie zu ersetzen.';
+ }
+ if(v) v.parentElement.hidden=!(m==='server'||(id==='record'&&m==='local'));
+ $('tablet').hidden=!$('datenpflege')||$('datenpflege').value!=='server';
+ $('writeRow').hidden=!$('ocr')||$('ocr').value!=='local'||!!info.installed.ocr;
+ $(id).classList.toggle('remove',m==='remove');
+ if(id==='datenpflege'&&m==='server'&&$('connect').value==='keep'&&info.updates?.connect==='update'){
+  $('connect').value='update';
+  $('intent').textContent='Für Datenpflege wird Connect mit aktualisiert. Die lokalen iPad-Zuordnungen bleiben erhalten.';
+ }
+ if(id!=='connect'&&id!=='diktat'&&['local','server'].includes(m) && $('connect').value==='remove') $('connect').value='local';
+ $('connect').classList.toggle('remove',$('connect').value==='remove');
+}
+function fill(){
+ const c=info.config,prev=info.record.connection,has=!!info.revision,dp=c.modules.datenpflege;
+ $('installerVersion').textContent=info.installerVersion;
+ $('priorManager').hidden=!info.installed.priorManager;
+ $('retireManager').checked=false;
+ $('target').value=has?c.t2med.target:(prev.target||c.t2med.target);
+ $('ca').value=(has?c.t2med.ca_file:prev.ca_file)||'';$('cdn').value=c.t2med.cdn_port;
+ $('datenpflegeCA').value=dp?.ca_file||'';
+ $('dpAdvanced').open=!!$('datenpflegeCA').value;
+ $('addresses').replaceChildren();
+ $('rows').replaceChildren();
+ for(const [id,[name,version,port]] of Object.entries(defs)){
+  const m=c.modules[id]||{}, installed=info.installed[id]||(id==='record'&&info.installed.legacy);
+  const el=document.createElement('div');el.className='item';
+  const title=document.createElement('div'), label=document.createElement('strong'),state=document.createElement('small');
+  label.textContent=name+' '+version;state.textContent=(installed?'Installiert '+installed+' · ':'')+(m.enabled?(m.mode==='server'?'Server':'Lokal'):id==='diktat'?'Benötigt Record':'Inaktiv');
+  if(id==='connect') state.textContent=(installed?'Installiert '+installed+' · ':'')+'T2med-Aufrufe und Zertifikate';
+  title.append(label,state);
+  const s=document.createElement('select');s.id=id;s.setAttribute('aria-label',name);
+  s.add(new Option('Beibehalten','keep'));
+  if(!['sumup','datenpflege'].includes(id)&&(id!=='ocr'||info.silicon))s.add(new Option(installed?'Lokal einrichten':'Lokal installieren','local'));
+  if(port&&id!=='record')s.add(new Option('Server verwenden','server'));
+  if(info.installed[id]&&info.updates?.[id]!=='newer'&&(id!=='ocr'||info.silicon))s.add(new Option('Nur App aktualisieren','update'));
+  if(id==='connect'&&!installed)s.value='local';
+  if(info.updates?.[id]==='update'){state.textContent+=' · Update verfügbar';state.classList.add('update')}
+  else if(m.enabled||installed&&id==='connect')state.classList.add('active');
+  if(m.enabled)s.add(new Option('Deaktivieren','off'));
+  if(installed||m.enabled||m.url||m.adapter||m.workstation||m.default_tablet||m.devices?.length)s.add(new Option('Entfernen','remove'));
+  if(id==='record' && info.installed.legacy && (!has || m.enabled)) s.value='local';
+  s.onchange=()=>{showMode(id);$('preset').value='custom';$('tlsStep').hidden=!t2Needed()};
+  el.append(title,s);
+  if(port){
+    const u=document.createElement('input');u.id='url_'+id;u.style.flex=1;u.type='url';
+    u.placeholder='https://server.praxis:'+port;u.setAttribute('aria-label',name+' Adresse');
+    u.value=id==='record'?(info.record.commander.url||'http://127.0.0.1:'+(info.commanderState?.port||8185)):(m.url||'');
+    const field=document.createElement('label'),caption=document.createElement('span');
+    field.className='field';
+    caption.textContent=id==='record'?'Commander-Adresse für Record':name+' · Serveradresse';
+    if(id==='datenpflege')u.addEventListener('input',syncDatenpflegeCA);
+    field.append(caption,u);$('addresses').append(field);
+  }
+  $('rows').append(el);
+  if(id==='record'){
+   const hint=document.createElement('p');hint.id='legacyHint';$('rows').append(hint);
+   s.setAttribute('aria-describedby',hint.id);
+  }
+ }
+ Object.keys(defs).forEach(showMode);
+ $('server').hidden=!info.server;
+ withCommander=false;$('preset').value='custom';$('diagnostics').hidden=true;
+ document.querySelectorAll('.ai').forEach(e=>{e.hidden=!info.server;e.disabled=!info.server});
+ $('resume').hidden=!info.resume;
+ const ai=info.commanderState||{},net=info.networks||[];
+ $('aiState').textContent=(ai.installed?'Installiert '+(ai.version||'')+' · ':'')+'Modelle und Prompts verwalten';
+ $('overview').textContent=[info.silicon?'Apple Silicon':'Intel',info.ram?info.ram+' GiB RAM':'',net.length?net[0].address+' · '+net[0].network:'',info.python?'Python 3.12 gefunden':'Python 3.12 fehlt'].filter(Boolean).join('   ·   ');
+ $('interfaces').replaceChildren(...net.map(n=>new Option(n.interface+'    '+n.address+'    ·    '+n.network,n.address)));
+ $('network').hidden=!net.length;
+ $('firstWrite').checked=true;$('host').value='';$('certs').replaceChildren();
+ $('intent').textContent='Wählen Sie die Module aus. Der Installer legt die Apps direkt in „Programme“ ab.';
+}
+function syncDatenpflegeCA(){
+ const old=info.config.modules.datenpflege||{};
+ const url=normalize($('url_datenpflege').value.trim(),8444);
+ $('datenpflegeCA').value=url===old.url?(old.ca_file||''):'';
+}
+function values(){
+ const val=id=>$(id).value.trim(), selection={}, urls={};
+ for(const id of Object.keys(defs)){selection[id]=val(id);if($('url_'+id))urls[id]=val('url_'+id)}
+ for(const id of Object.keys(urls))if(selection[id]==='server')urls[id]=normalize(urls[id],defs[id][2]);
+ return {selection,urls,target:normalize(val('target'),16567,true),ca:val('ca'),cdn:Number(val('cdn')),commander:urls.record,firstWrite:$('firstWrite').checked,connect:val('connect')==='local',connectMode:val('connect'),retireManager:$('retireManager').checked,revision:info.revision,profile:info.profile,...(selection.datenpflege==='server'?{datenpflegeCA:val('datenpflegeCA'),datenpflegeCAFor:urls.datenpflege}:{})}
+}
+function normalize(value,port,fhir=false){
+ if(!value)return '';
+ const append=fhir?'/aps/fhir/api/r4':'';
+ const simple=/^(\[[\da-fA-F:]+\]|[\w.-]+)(:\d+)?$/.exec(value);
+ if(simple)return 'https://'+value+(simple[2]?'':':'+port)+append;
+ if(fhir&&/^https:\/\/[^/?#]+\/?$/.test(value))return value.replace(/\/$/,'')+append;
+ return value
+}
+function setHost(){
+ const host=$('host').value.trim();
+ if(!/^(?:\[[\da-fA-F:]+\]|[\w.-]+)$/.test(host)){showError('Bitte nur IP oder Hostnamen ohne Port eingeben.');return}
+ for(const [id,def] of Object.entries(defs)){
+  const url=$('url_'+id);
+  if($(id).value==='server'&&url&&!url.value.trim()){url.value=normalize(host,def[2]);if(id==='datenpflege')syncDatenpflegeCA()}
+ }
+ $('error').hidden=true
+}
+function renderChecks(id,checks){
+ const box=$(id);box.replaceChildren();
+ for(const row of checks){
+  const line=document.createElement('div'),mark=document.createElement('span'),text=document.createElement('div'),title=document.createElement('strong'),detail=document.createElement('small');
+  line.className='checkRow '+row.level;mark.textContent=row.level==='ok'?'✓':'!';
+  title.textContent=row.title;detail.textContent=row.detail;text.append(title,detail);line.append(mark,text);box.append(line)
+ }
+}
+function selectModes(modes){
+ $('retireManager').checked=false;
+ const skipped=[];
+ for(const id of Object.keys(defs)){
+  const mode=modes[id]||'keep';
+  if([...$(id).options].some(opt=>opt.value===mode))$(id).value=mode;
+  else{$(id).value='keep';skipped.push(defs[id][0])}
+ }
+ Object.keys(defs).forEach(showMode);
+ $('tlsStep').hidden=!t2Needed();
+ if(skipped.length)showError('Auf diesem Mac nicht verfügbar. Bitte Auswahl prüfen · '+skipped.join(', '));
+}
+function choosePreset(mode){
+ withCommander=mode==='combined';
+ const m={};
+ if(mode==='desk'||mode==='combined'||mode==='practice'){m.connect='local';m.record='local'}
+ if(mode==='practice')for(const id of ['befundwand','ocr','sumup','datenpflege'])m[id]='server';
+ selectModes(m);
+ if(mode==='combined')$('url_record').value='http://127.0.0.1:'+(info.commanderState?.port||8185);
+ $('intent').textContent=mode==='server'?'Der KI-Assistent öffnet sich ohne T2med-Einrichtung.':withCommander?'Nach der Arbeitsplatzinstallation richten Sie den Commander im KI-Assistenten ein.':'Passen Sie die Auswahl an. Erst nach Ihrer Bestätigung beginnt die Installation.';
+ if(mode==='server')openTool('commander')
+}
+function updateAll(repair=false){
+ const modes={};
+ for(const id of Object.keys(defs)){
+  if(info.installed[id]&&[...$(id).options].some(o=>o.value==='update'))modes[id]='update'
+ }
+ if(info.installed.legacy&&!info.installed.record&&(!info.revision||info.config.modules.record?.enabled))modes.record='local';
+ withCommander=!!(info.server&&info.commanderState?.installed);
+ if(!Object.keys(modes).length){
+  if(withCommander){openTool('commander');return}
+  showError('Keine aktualisierbaren lokalen Apps gefunden. Wählen Sie eine Funktion zur Einrichtung.');return
+ }
+ $('preset').value='custom';selectModes(modes);
+ $('intent').textContent='Nur die Programmdateien werden erneuert. Deaktivierte Module bleiben aus, Serverzuordnungen und Einstellungen erhalten.';
+ if(repair&&info.installed.connect&&modes.connect)$('intent').textContent+=' Prüfen Sie die Zuordnung in Connect.';
+ send('preflight',values())
+}
+function useProfile(p){
+ fill();$('preset').value='custom';selectModes(p.selection);
+ for(const [id,url] of Object.entries(p.urls))if($('url_'+id))$('url_'+id).value=url;
+ if(p.urls.datenpflege)syncDatenpflegeCA();
+ if(p.target){if($('target').value!==p.target)$('ca').value='';$('target').value=p.target}
+ $('cdn').value=p.cdn;$('resume').hidden=true;
+ $('intent').textContent='Auswahl übernommen. Lokale Voraussetzungen und Zertifikate erneut prüfen.';
+ $('main').scrollTop=0
+}
+function t2Needed(){
+ return $('connect').value!=='remove'&&($('connect').value==='local'||Object.keys(defs).some(id=>!['connect','diktat'].includes(id)&&['local','server'].includes($(id).value)))
+}
+function step(n){
+ page=n;$('main').scrollTop=0;$('error').hidden=true;
+ ['form','connections','tls','review','finish'].forEach((id,i)=>$(id).hidden=n!==i+1);
+ $('tlsStep').hidden=!t2Needed();
+ let number=0;
+ document.querySelectorAll('.step-indicator').forEach((e,i)=>{
+  if(e.hidden)return;
+  number++;e.classList.toggle('current',n===i+1);e.classList.toggle('complete',i<n-1);
+  e.querySelector('span').textContent=i<n-1?'✓':String(number)
+ });
+ $('shortcuts').hidden=![1,2].includes(n);
+ $('back').hidden=n===1||n===5;
+ $('more').hidden=n!==5;
+ $('go').textContent=['Weiter',t2Needed()?'Zertifikate prüfen':'Auswahl prüfen','Ohne neue Freigabe weiter','Änderungen übernehmen','Installer beenden'][n-1];
+ $('status').textContent=['Auswahl jederzeit anpassbar', 'Voraussetzungen und Adressen prüfen','Nur geprüfte Fingerabdrücke freigeben','Bitte prüfen Sie die geplanten Änderungen.','Vorgang abgeschlossen'][n-1];
+ if(n===2){
+  $('t2').hidden=!t2Needed();$('addresses').hidden=![...$('addresses').children].some(field=>!field.hidden);
+  $('shared').hidden=!Object.keys(defs).some(id=>$(id).value==='server');$('payment').hidden=$('sumup').value!=='server';
+  $('about').textContent=t2Needed()?'Prüfen Sie die Angaben für diesen Arbeitsplatz. Connect übernimmt die T2med-Aufrufe.':'Prüfen Sie die Voraussetzungen. Die bisherigen Verbindungsdaten bleiben gespeichert.';
+  $('certs').replaceChildren()
+ }
+}
+function certificateChoices(){
+ return [...document.querySelectorAll('#certs input:checked')].map(e=>e.value)
+}
+function updateChoice(){$('go').textContent=certificateChoices().length?'Freigabe im Plan prüfen':'Ohne neue Freigabe weiter'}
+function both(){document.querySelectorAll('#certs input').forEach(e=>e.checked=true);updateChoice()}
+function renderCertificates({reports}){
+ const root=$('certs');root.replaceChildren();
+ for(const r of reports){
+  const card=document.createElement('div');card.className='panel cert';
+  function line(tag,content,cls=''){const e=document.createElement(tag);e.className=cls;e.textContent=content;card.append(e);return e}
+  line('strong',(r.module==='t2med'?'FHIR':'CDN')+' · '+r.address);
+  if(r.error)line('p',r.error,'warn');
+  else{
+   if(r.previous&&r.previous!==r.sha256){line('p','Achtung, das Zertifikat hat sich geändert. Bisheriger SHA-256','warn');line('code',r.previous)}
+   line('small','Aussteller · '+r.issuer+'    |    Gültig bis '+new Date(r.not_after).toLocaleString('de-DE'));
+   line('small','SHA-256');line('code',r.sha256);
+   line('p',r.previous===r.sha256&&r.allowed?'Freigabe vorhanden und gültig.':r.result|| (r.regular?'Reguläre Prüfung bestanden.':'Freigabe erforderlich.'),r.allowed?'':'warn');
+   if(r.can_pin){
+    const l=line('label',r.previous?'Geändertes Zertifikat ausdrücklich freigeben':'Zertifikat für diesen Dienst fest hinterlegen','check-line');
+    const box=document.createElement('input');box.type='checkbox';box.value=r.module;box.onchange=updateChoice;l.prepend(box)
+   }
+  }
+  root.append(card)
+ }
+ $('together').hidden=!(reports.length===2&&reports.every(r=>r.can_pin&&!r.error&&r.sha256&&r.sha256===reports[0].sha256));
+ step(3)
+}
+function next(){
+ if(page===1){
+  if(!$('retireManager').checked&&$('preset').value!=='server'&&Object.keys(defs).every(id=>$(id).value==='keep')){
+   showError('Bitte eine Funktion oder eine Aktion auswählen.');return
+  }
+  if($('preset').value==='server'){openTool('commander');return}
+  send('preflight',values())
+ }else if(page===2){
+  const data=values();
+  for(const [id,mode] of Object.entries(data.selection)){
+   if(mode==='server'&&!data.urls[id]){showError('Bitte für '+defs[id][0]+' eine Serveradresse eingeben.');$('url_'+id).focus();return}
+  }
+  if(t2Needed()){
+   $('target').value=data.target;
+   send('certificates',data)
+  }else send('plan',data)
+ }else if(page===3)send('plan',{...values(),approve:certificateChoices()});
+ else if(page===4)send('apply');
+ else if(page===5)send('quit')
+}
+function showError(message){
+ $('main').scrollTop=0;$('error').hidden=false;$('error').textContent=message;
+ $('status').textContent='Einrichtung prüfen';$('go').disabled=!info
+}
+function receive(o){
+ document.querySelectorAll('button,input,textarea,select').forEach(e=>e.disabled=false);
+ $('error').hidden=true;
+ if(o.opened||o.cancelled||o.saved){$('status').textContent=o.saved?'Profil gespeichert':o.opened?'Programm geöffnet':'Abgebrochen';return}
+ if(o.info){info=o.info;fill();step(1);return}
+ if(o.error){if(page===4||page===3)step(2);showError(o.error);return}
+ if(o.imported){step(1);useProfile(o.imported);return}
+ if(o.checks){
+  if(o.diagnose){renderChecks('diagnosis',o.checks);$('diagnostics').hidden=false;$('status').textContent='Systemprüfung abgeschlossen';$('main').scrollTop=0}
+  else {renderChecks('checks',o.checks);step(2)}
+  return
+ }
+ if(o.certificates){renderCertificates(o.certificates);return}
+ if(o.lines){
+  $('lines').replaceChildren();
+  const lines=[...o.lines];
+  if(t2Needed()&&!certificateChoices().length)lines.push('T2med · keine neue Zertifikatsfreigabe. Bestehende Bindungen bleiben erhalten.');
+  if(withCommander)lines.push('Anschließend Commander und Modelle im KI-Assistenten prüfen und bestätigen.');
+  for(const entry of lines){
+   const li=document.createElement('li');li.textContent=entry;$('lines').append(li)
+  }
+  step(4);return
+ }
+ if(typeof o.summary!=='string')return;
+ step(5);$('reply').textContent=o.summary;
+ $('tools').replaceChildren();$('verify').hidden=$('connect').value==='remove';
+ if(withCommander)$('reply').textContent+='\nNächster Schritt · Commander im KI-Assistenten einrichten oder aktualisieren.';
+ for(const id of ['commander','connect','record','sms','diktat']){
+  if(id==='commander'? !withCommander:$(id).value==='remove'||(!info.installed[id]&&$(id).value!=='local'))continue;
+  const btn=document.createElement('button');btn.className='button'+(id==='commander'?' primary':'');btn.textContent=id==='commander'?'Commander einrichten':defs[id][0]+' öffnen';
+  btn.onclick=()=>openTool(id);$('tools').append(btn)
+ }
+}
+send('state')
+</script></body></html>

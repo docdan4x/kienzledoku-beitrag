@@ -17,7 +17,7 @@ sys.path.insert(0,str(ROOT))
 if sys.platform == 'win32':
     from installer.windows_core import Installer, bootstrap, plan, address, ROOT, Uninstaller
 else:
-    from installer.core import Installer, bootstrap, plan, address, ROOT, CATALOG
+    from installer.core import Installer, bootstrap, plan, address, ROOT, CATALOG, check_port, SEPARATE_CLIENT
     from installer.mac_memory import recommendation
     from installer.uninstall_macos import Uninstaller
 from kienzledoku_http import SecureLocalHandler, configure_server
@@ -86,7 +86,10 @@ def handler(installer,csrf,uninstaller=None):
                 if path=='/api/mac-memory' and sys.platform != 'win32':
                     # This read-only preview also works with unfinished address and credential fields.
                     self.json(recommendation(body, installer.hw['ram_gib'], CATALOG))
-                elif path=='/api/validate': self.json(plan(body,installer.hw))
+                elif path=='/api/validate':
+                    result=plan(body,installer.hw)
+                    if sys.platform!='win32' and SEPARATE_CLIENT: check_port(body,installer.support)
+                    self.json(result)
                 elif path=='/api/install':
                     with operation_lock:
                         if uninstaller.snapshot()['running']: raise ValueError('Die Deinstallation läuft bereits.')

@@ -180,6 +180,25 @@ class LocalHTTPTests(unittest.TestCase):
         self.assertEqual(self.request('GET','/open')[0],403)
         self.assertEqual(self.request('GET','/',headers={'Cookie':self.cookie})[0],200)
         self.assertEqual(self.request('GET','/',headers={'Cookie':self.cookie,'Host':'evil.local'})[0],403)
+    def test_microphone_before_enumeration_and_after_resume(self):
+        manager = self.state.speech
+        fixed = json.dumps(['Diktatmikrofon', 'Core Audio'])
+        manager.selected_device = fixed
+        with mock.patch.object(manager, 'start') as start:
+            self.post({'do':'speech_start'})
+            start.assert_called_once()
+            self.assertEqual(manager.selected_device, fixed)
+            self.post({'do':'speech_start', 'audio_device':fixed})
+            self.assertEqual(manager.selected_device, fixed)
+            self.post({'do':'speech_start', 'audio_device':''})
+            self.assertEqual(manager.selected_device, '')
+            manager._handle_event({'type':'audio_devices', 'devices':[{'index':fixed,'name':'Diktat'}], 'selected':fixed})
+            self.assertEqual(manager.snapshot()['selected_device_name'], 'Diktat')
+            self.assertEqual(manager.snapshot()['selected_device'], '')
+            self.post({'do':'speech_start', 'audio_device':''})
+            self.assertEqual(manager.selected_device, '')
+            self.assertEqual(start.call_count,4)
+
     def test_review_is_required_again_after_resume_and_regeneration(self):
         def page():
             return self.request('GET', '/', headers={'Cookie': self.cookie})[1].decode()

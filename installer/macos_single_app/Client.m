@@ -18,6 +18,29 @@ static void Notice(NSString *title, NSString *detail) {
     [alert runModal];
 }
 
+// Use exactly the installer's role change and revision-bound Connect writer.
+// Do not use a shell, or rewrite the system TOML from Record.
+static NSDictionary *RecordRemovalStep(NSString *action, NSDictionary *request) {
+    NSURL *exe = [NSURL fileURLWithPath:@"/Applications/KienzleDoku Connect.app/Contents/MacOS/kienzleconnect"];
+    NSTask *task = [NSTask new];
+    task.executableURL = exe;
+    task.arguments = @[action];
+    NSPipe *input = [NSPipe pipe], *output = [NSPipe pipe];
+    task.standardInput = input;
+    task.standardOutput = output;
+    task.standardError = NSFileHandle.fileHandleWithNullDevice;
+    NSData *body = [NSJSONSerialization dataWithJSONObject:request options:0 error:NULL];
+    if (!body || ![task launchAndReturnError:NULL]) return nil;
+    BOOL sent = [input.fileHandleForWriting writeData:body error:NULL];
+    [input.fileHandleForWriting closeFile];
+    NSData *data = [output.fileHandleForReading readDataToEndOfFile];
+    [task waitUntilExit];
+    if (!sent || task.terminationStatus || !data.length) return nil;
+    id result = [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
+    if (![result isKindOfClass:NSDictionary.class] || ![result[@"revision"] isKindOfClass:NSString.class] || ![result[@"revision"] length]) return nil;
+    return result;
+}
+
 static NSURL *ConfigDirectory(void) {
     NSString *override = NSProcessInfo.processInfo.environment[@"KIENZLEDOKU_CONFIG_DIR"];
     if (override.length) return [NSURL fileURLWithPath:override isDirectory:YES];
@@ -32,7 +55,7 @@ static BOOL HasConfiguration(void) {
 }
 
 static NSArray<NSString *> *Schemes(void) {
-    return @[@"kienzledoku-record", @"kienzledoku"];
+    return @[@"kienzledoku-record"];
 }
 
 static BOOL AcceptsURL(NSURL *url) {
@@ -75,7 +98,7 @@ static BOOL AcceptsURL(NSURL *url) {
     if (self.logAttempted) return;
     self.logAttempted = YES;
     NSURL *desktop = [NSFileManager.defaultManager URLsForDirectory:NSDesktopDirectory inDomains:NSUserDomainMask].firstObject;
-    NSString *name = [NSString stringWithFormat:@"KienzleDoku-1.9-Einrichtung-%@.log", NSUUID.UUID.UUIDString];
+    NSString *name = [NSString stringWithFormat:@"KienzleDoku-2.1.5-Einrichtung-%@.log", NSUUID.UUID.UUIDString];
     NSURL *url = [desktop URLByAppendingPathComponent:name];
     if (!url) return;
     int fd = open(url.fileSystemRepresentation, O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC, 0600);
@@ -182,7 +205,7 @@ static BOOL AcceptsURL(NSURL *url) {
     NSNumber *readOnly = nil;
     [NSBundle.mainBundle.bundleURL getResourceValue:&readOnly forKey:NSURLVolumeIsReadOnlyKey error:NULL];
     if (readOnly.boolValue) {
-        Notice(@"KienzleDoku zuerst kopieren", @"Ziehen Sie KienzleDoku.app aus dem Image nach Programme und öffnen Sie die kopierte App.");
+        Notice(@"Record installieren", @"Öffnen Sie KienzleDoku Installer im Image und wählen Sie Record.");
         [NSApp terminate:nil]; return;
     }
     if (!HasConfiguration()) [self startLog];
@@ -205,7 +228,7 @@ static BOOL AcceptsURL(NSURL *url) {
     };
     if (NSEvent.modifierFlags & NSEventModifierFlagOption) {
         NSAlert *ask = [NSAlert new]; ask.messageText = @"T2med-Aufrufe mit dieser App öffnen?";
-        ask.informativeText = @"Die Zuordnung gilt für Record und Connect. macOS kann dafür eine Bestätigung verlangen.";
+        ask.informativeText = @"Die Zuordnung gilt nur für den Direktbetrieb von Record. macOS kann dafür eine Bestätigung verlangen.";
         [ask addButtonWithTitle:@"Zuordnen"]; [ask addButtonWithTitle:@"Überspringen"];
         [NSApp activateIgnoringOtherApps:YES];
         if ([ask runModal] == NSAlertFirstButtonReturn) { [self assignSchemeAtIndex:0 completion:begin]; return; }
@@ -216,7 +239,7 @@ static BOOL AcceptsURL(NSURL *url) {
     if (self.removing) return;
     self.receivedURL = YES;
     for (NSURL *url in urls) {
-        if (!AcceptsURL(url)) { Notice(@"Ungültiger T2med-Aufruf", @"Erwartet wird ein Record- oder Connect-Aufruf für record."); continue; }
+        if (!AcceptsURL(url)) { Notice(@"Ungültiger T2med-Aufruf", @"Gemeinsame T2med-Aufrufe bitte KienzleDoku Connect zuordnen."); continue; }
         if (self.configuring) { self.deferPatient = YES; continue; }
         [self.links addObject:url];
     }
@@ -333,9 +356,24 @@ static BOOL AcceptsURL(NSURL *url) {
         Notice(@"Aufnahme geöffnet", @"Bitte schließen Sie zuerst alle Record-Fenster.");
         return NO;
     }
+    if ([NSFileManager.defaultManager fileExistsAtPath:@"/Applications/KienzleDoku Diktat.app"]) {
+        Notice(@"Record wird von Diktat benötigt", @"Öffnen Sie den KienzleDoku Installer im Image und wählen Sie für Diktat und Record „Entfernen“.");
+        return NO;
+    }
+    NSMutableDictionary *change = nil;
+    if ([parent isEqual:localApps.path] && [files fileExistsAtPath:@"/Library/Application Support/KienzleDoku/kienzledoku.toml"]) {
+        change = [@{@"changes":@[@{@"module":@"record", @"role":@"workstation", @"enabled":@NO}]} mutableCopy];
+        NSDictionary *plan = RecordRemovalStep(@"--suite-plan", change);
+        if (!plan) {
+            Notice(@"Connect prüfen", @"Bitte Record über den KienzleDoku Installer entfernen. Die Arbeitsplatzzuordnung konnte nicht geprüft werden.");
+            return NO;
+        }
+        change[@"revision"] = plan[@"revision"];
+    }
     NSAlert *ask = [NSAlert new];
-    ask.messageText = @"Client deinstallieren?";
+    ask.messageText = @"Record deinstallieren?";
     ask.informativeText = [NSString stringWithFormat:@"Diese App wird in den Papierkorb bewegt:\n%@\n\nDer Commander, seine Modelle und Python bleiben installiert.", app.path];
+    if (change) ask.informativeText = [ask.informativeText stringByAppendingString:@"\nAuch die Record-Zuordnung in Connect wird für diesen Mac entfernt."];
     NSButton *settings = [NSButton checkboxWithTitle:@"Auch meine Client-Einstellungen und meinen Commander-Zugang entfernen"
                                               target:nil action:nil];
     settings.state = NSControlStateValueOff;
@@ -354,7 +392,15 @@ static BOOL AcceptsURL(NSURL *url) {
         return NO;
     }
     NSError *error = nil;
-    BOOL removed = [files trashItemAtURL:app resultingItemURL:NULL error:&error];
+    NSURL *saved = nil;
+    BOOL removed = [files trashItemAtURL:app resultingItemURL:&saved error:&error];
+    if (removed && change && !RecordRemovalStep(@"--suite-apply", change)) {
+        BOOL restored = saved && [files moveItemAtURL:saved toURL:app error:NULL];
+        close(fd);
+        close(dirfd);
+        Notice(@"Connect-Zuordnung blieb erhalten", restored ? @"Record wurde wiederhergestellt. Bitte über den Installer als Administrator entfernen." : @"Record liegt im Papierkorb. Bitte wiederherstellen und über den Installer entfernen.");
+        return !restored;
+    }
     if (removed) {
         int benchfd = openat(dirfd, "KienzleBench", O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
         if (benchfd >= 0) {
