@@ -26,7 +26,7 @@ Unter `[datenpflege.settings]` steht nach einer neuen lokalen Standardwahl `defa
 ## Aufruf aus T2med
 
 ```text
-kienzledoku://?kontextId={kontextId}&fhirBasisUrl={fhirBasisUrl}&oAuthToken=${oAuthToken}&aktion=datenpflege&geraet=2
+kienzledoku://?kontextId=${kontextId}&fhirBasisUrl=${fhirBasisUrl}&oAuthToken=${oAuthToken}&aktion=datenpflege&geraet=2
 ```
 
 Connect prüft zuerst den T2med-Kontext und die freigegebene FHIR-Adresse. Dann lädt es die Liste neu.

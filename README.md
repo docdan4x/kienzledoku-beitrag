@@ -79,21 +79,70 @@ Für alle Module genügt die einmalige Aktivierung des Produktcodes. Ist **Dr. T
 
    ![KienzleDoku nach der Aktivierung mit grünem Statuspunkt](docs/images/t2med-kienzledoku-aktiv.png)
 
-5. Den aktivierten Eintrag mit dem Stiftsymbol öffnen. Einen vorhandenen Standardaufruf für Record beibehalten. Für jedes weitere Modul eine **neue URL** anlegen.
-6. Für **Record** können Sie die folgende Vorlage des Installers ab **1.9.2** verwenden. Lassen Sie die Platzhalter stehen. T2med setzt die Werte beim Aufruf ein.
-
-   ```text
-   kienzledoku://record?kontextId=${kontextId}&fhirBasisUrl=${fhirBasisUrl}&oAuthToken=${oAuthToken}
-   ```
-
-   **Ab Connect 2.1** startet auch der Standardaufruf aus der T2med-Stammdatei ohne `aktion` die Aufnahme. Für die anderen Module verwenden Sie die [passenden Vorlagen zum Kopieren](docs/t2med.md#vorlagen-zum-kopieren). Hängen Sie keine andere Aktion an `://record?` an.
-
+5. Den aktivierten Eintrag mit dem Stiftsymbol öffnen. Einen funktionierenden Record-Aufruf beibehalten. Für jedes weitere Modul eine **neue URL** anlegen.
+6. Die [passende URL aus der Liste unter den Screenshots](#t2med-deep-links-zum-kopieren) vollständig einfügen. Alle drei Dollarzeichen müssen erhalten bleiben.
 7. Einen eindeutigen Namen wie **Gespräch aufnehmen** oder **Befundwand** vergeben.
 8. Erst die URL, dann den Drittanbieterzugriff jeweils mit dem Häkchen speichern. Der folgende ältere Screenshot zeigt die Position der Felder. Verwenden Sie für Name und URL die aktuellen Angaben aus Schritt 6 und 7.
 
    ![Älterer T2med-Dialog mit den Feldern für Bezeichnung und Drittanbieter-URL](docs/images/t2med-drittanbieter-url.png)
 
 9. Einen **Knopf in der Menüleiste** einrichten und ihm den passenden Eintrag zuweisen. Den Aufruf mit einer Testakte prüfen. Bei Record beginnt die Aufnahme mit dem Patientenaufruf.
+
+### T2med-Deep-Links zum Kopieren
+
+Kopieren Sie für jeden Knopf **eine vollständige Zeile**. T2med ersetzt beim Aufruf die drei Platzhalter `${kontextId}`, `${fhirBasisUrl}` und `${oAuthToken}`. **Prüfen Sie auch bereits gespeicherte URLs.** Fehlt vor einer öffnenden Klammer das Dollarzeichen, ergänzen Sie es und speichern Sie die URL und den Drittanbieterzugriff erneut.
+
+Für Record genügt eine der beiden ersten Vorlagen. Die weiteren Module setzen Connect 2.1 oder neuer voraus.
+
+**Record · ab KienzleDoku 1.9.2**
+
+```text
+kienzledoku://record?kontextId=${kontextId}&fhirBasisUrl=${fhirBasisUrl}&oAuthToken=${oAuthToken}
+```
+
+**Record · alternativ ab Connect 2.1**
+
+```text
+kienzledoku://?kontextId=${kontextId}&fhirBasisUrl=${fhirBasisUrl}&oAuthToken=${oAuthToken}
+```
+
+**OCR**
+
+```text
+kienzledoku://?kontextId=${kontextId}&fhirBasisUrl=${fhirBasisUrl}&oAuthToken=${oAuthToken}&aktion=ocr
+```
+
+**Befundwand**
+
+```text
+kienzledoku://?kontextId=${kontextId}&fhirBasisUrl=${fhirBasisUrl}&oAuthToken=${oAuthToken}&aktion=befundwand
+```
+
+**SumUp**
+
+```text
+kienzledoku://?kontextId=${kontextId}&fhirBasisUrl=${fhirBasisUrl}&oAuthToken=${oAuthToken}&aktion=sumup
+```
+
+**SMS**
+
+```text
+kienzledoku://?kontextId=${kontextId}&fhirBasisUrl=${fhirBasisUrl}&oAuthToken=${oAuthToken}&aktion=sms
+```
+
+**Datenpflege · Standardgerät**
+
+```text
+kienzledoku://?kontextId=${kontextId}&fhirBasisUrl=${fhirBasisUrl}&oAuthToken=${oAuthToken}&aktion=datenpflege
+```
+
+**Datenpflege · iPad Nr. 2**
+
+```text
+kienzledoku://?kontextId=${kontextId}&fhirBasisUrl=${fhirBasisUrl}&oAuthToken=${oAuthToken}&aktion=datenpflege&geraet=2
+```
+
+[Hinweise zu den einzelnen Knöpfen und Fehlerhilfe](docs/t2med.md) · [iPads zuordnen und koppeln](docs/connect.md#ipads-zuordnen-und-koppeln)
 
 ## Pegel einstellen
 
